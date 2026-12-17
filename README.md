@@ -24,3 +24,13 @@ Os testes de integração usam servidores temporários em loopback.
 ```sh
 go test -v ./internal/executor/http
 ```
+
+## Dependências e templates (M2.1)
+
+Crie um `variable.Context` por execução com as variáveis declaradas, apenas os segredos autorizados, a seed e o ID da execução. `planner.Build` valida as referências e ordena os cenários pelo algoritmo de Kahn. Em caso de empate, prevalece a ordem de declaração. O planejamento não envia requisições.
+
+`engine.ExecuteStep` resolve templates, envia uma requisição e chama o avaliador fornecido. As capturas só são publicadas quando a avaliação e todas as extrações por JSON Pointer passam. O teste abaixo usa um avaliador específico para o exemplo e executa a limpeza separadamente. A avaliação geral e o agendamento automático de cleanup ficam para o M2.2.
+
+```sh
+go test -v ./internal/engine -run TestUsersCRUD
+```
