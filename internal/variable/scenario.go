@@ -8,7 +8,7 @@ import (
 	"flowspec/internal/manifest"
 )
 
-func decode(raw []byte) (any, error) {
+func DecodeJSON(raw []byte) (any, error) {
 	if !json.Valid(raw) {
 		return nil, ErrJSON
 	}
@@ -29,7 +29,7 @@ func resolveJSON(raw json.RawMessage, get lookup) (json.RawMessage, error) {
 		return nil, nil
 	}
 
-	value, err := decode(raw)
+	value, err := DecodeJSON(raw)
 	if err != nil {
 		return nil, err
 	}
