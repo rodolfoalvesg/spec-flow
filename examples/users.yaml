@@ -1,0 +1,66 @@
+version: '1.0'
+name: User API
+variables:
+  email: '${gen.email}'
+requirements:
+  - id: R1
+    description: Cadastro válido e e-mail único
+  - id: R2
+    description: Consulta e atualização do usuário
+scenarios:
+  - id: create
+    name: Cadastrar usuário
+    requirements: [R1]
+    request:
+      method: POST
+      path: /users
+      body: {name: Test User, email: '${vars.email}'}
+    assertions:
+      - {type: status, value: 201}
+      - {type: exists, pointer: /id}
+    capture: {user_id: /id}
+  - id: duplicate
+    name: Rejeitar duplicidade
+    depends_on: [create]
+    requirements: [R1]
+    request:
+      method: POST
+      path: /users
+      body: {name: Test User, email: '${vars.email}'}
+    assertions:
+      - {type: status, value: 409}
+  - id: read
+    name: Consultar usuário
+    depends_on: [create]
+    requirements: [R2]
+    request: {method: GET, path: '/users/${vars.user_id}'}
+    assertions:
+      - {type: status, value: 200}
+      - {type: equals, pointer: /email, value: '${vars.email}'}
+  - id: update
+    name: Atualizar usuário
+    depends_on: [read, duplicate]
+    requirements: [R2]
+    request:
+      method: PUT
+      path: '/users/${vars.user_id}'
+      body: {name: Updated User, email: '${vars.email}'}
+    assertions:
+      - {type: status, value: 200}
+      - {type: equals, pointer: /name, value: Updated User}
+  - id: verify
+    name: Confirmar persistência
+    depends_on: [update]
+    request: {method: GET, path: '/users/${vars.user_id}'}
+    assertions:
+      - {type: status, value: 200}
+      - {type: equals, pointer: /name, value: Updated User}
+expansion:
+  - {scenario_id: create, pointer: /name, kind: required, expected_status: 400}
+  - {scenario_id: create, pointer: /name, kind: min_length, limit: 3, expected_status: 400}
+cleanup:
+  - id: delete
+    name: Excluir fixture
+    request: {method: DELETE, path: '/users/${vars.user_id}'}
+    assertions:
+      - {type: status, value: 204}

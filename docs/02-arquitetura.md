@@ -1,0 +1,77 @@
+# 02 — Arquitetura e ADRs
+
+## Contexto e componentes
+```mermaid
+flowchart TD
+  IDE[IDE / agente externo] --> M[Manifesto]
+  M --> C[CLI ou Web local]
+  C --> P[Compiler: parse, validate, expand, plan]
+  P --> E[Engine: scheduler e contexto]
+  E --> H[HTTP executor]
+  H --> T[API alvo]
+  E --> A[Assertions e captura]
+  E --> R[Eventos e relatório]
+  R --> S[(SQLite)]
+  R --> C
+```
+O processo local contém servidor Echo, frontend React compilado com go:embed, CLI Cobra e composição Uber FX na borda. Core sem dependência de Echo, FX, SQLite ou UI. O runner não usa LLM, embeddings ou serviços externos de inferência.
+
+## Estrutura
+```
+cmd/flowspec/
+internal/{manifest,compiler,planner,patterns,engine,assertion,variable,report}/
+internal/executor/http/
+internal/storage/sqlite/
+internal/{environment,security,server,cli}/
+web/
+schemas/
+examples/
+testdata/
+```
+Dependências apontam para contratos do core; adapters implementam portas. Tipos de domínio não carregam DTOs HTTP ou modelos SQL. Composição em cmd. Context propagado a I/O; relógio e gerador injetáveis para testes.
+
+## Contratos Go (propostos)
+```go
+type Compiler interface {
+    Compile(ctx context.Context, m Manifest, opts CompileOptions) (Plan, error)
+}
+type Executor interface {
+    Execute(ctx context.Context, req ResolvedRequest) (Observation, error)
+}
+type Evaluator interface {
+    Evaluate(ctx context.Context, rules []Assertion, obs Observation, vars Variables) ([]AssertionResult, error)
+}
+type Runner interface {
+    Run(ctx context.Context, plan Plan, env Environment, sink EventSink) (RunResult, error)
+}
+type EventSink interface {
+    Publish(ctx context.Context, event Event) error
+}
+type RunStore interface {
+    Create(ctx context.Context, run RunRecord) error
+    Append(ctx context.Context, event Event) error
+    Finish(ctx context.Context, result RunResult) error
+}
+```
+Tipos acima são contratos de design, não código compilável. Plan contém nós imutáveis, arestas, ordem estável e orçamento; Observation contém status, headers, corpo limitado e duração; erros tipados distinguem configuração, transporte, avaliação e persistência. EventSink recebe eventos ordenados pelo coordenador.
+
+## ADRs
+| ADR | Decisão | Alternativa / consequência |
+|---|---|---|
+| 001 | Local-first, monólito modular | SaaS adiado; sem custo fixo de hospedagem |
+| 002 | Go + net/http | Motor externo Hurl/Step CI pode acelerar, mas limita controle do plano; reavaliar após spike |
+| 003 | SQLite com driver pure Go a selecionar | PostgreSQL só em versão compartilhada; um escritor coordenado |
+| 004 | React embarcado | UI desktop nativa adiada; navegador local |
+| 005 | YAML/JSON + JSON Schema 2020-12 | DSL própria complexa evitada |
+| 006 | JSON Pointer RFC 6901 + CEL-Go | JSONPath adiado para reduzir ambiguidades; mudança em relação à proposta inicial |
+| 007 | Sem retry HTTP automático | Evita duplicidade de escrita; polling explícito futuro |
+| 008 | Sem IA runtime | Geração baseada em regras e contratos, sem interpretação de linguagem natural |
+| 009 | Segredos por variável de ambiente | Cofre e keychain futuros; não persistir valores |
+
+## Distribuição
+Build frontend → copiar dist para diretório embed → go build. Fixar versões em go.mod e lockfile npm; build reproduzível em CI, checksums e SBOM. `flowspec start` escuta 127.0.0.1:9090; se porta ocupada, erro e opção --port. Dados em diretório de configuração do SO (XDG no Linux). Não exigir Docker para uso; Docker opcional para APIs de referência.
+
+## ADR provisório — Parser do manifesto v1
+O pacote `internal/manifest` usa go.yaml.in/yaml/v3 para inspecionar a árvore antes de construir mapas. O validador santhosh-tekuri/jsonschema/v6 compila uma vez o schema incorporado ao binário. O padrão de path usa sintaxe compatível com Go e rejeita fragmentos e URLs iniciadas por duas barras.
+
+O parser lê até 1 MiB mais um byte para detectar excesso. Por precaução, limita a profundidade a 128 níveis e aceita números na sintaxe JSON com até quatro dígitos no expoente. Use aspas para datas e outros escalares que devem permanecer strings. IDs de requisitos, cenários e limpeza compartilham um espaço de nomes. A validação das referências, do grafo e dos templates fica no compilador.
