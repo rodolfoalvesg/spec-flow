@@ -19,5 +19,7 @@ func decodeManifest(value any) (*Manifest, error) {
 		return nil, err
 	}
 
+	m.source = data
+
 	return &m, nil
 }

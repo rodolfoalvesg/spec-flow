@@ -8,12 +8,11 @@ import (
 )
 
 func lock() (func(), error) {
-	dir, err := os.UserCacheDir()
+	dir, err := stateDir()
 	if err != nil {
 		return nil, err
 	}
 
-	dir = filepath.Join(dir, "flowspec")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}

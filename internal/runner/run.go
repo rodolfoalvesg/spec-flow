@@ -12,7 +12,10 @@ import (
 	"flowspec/internal/variable"
 )
 
+type Recorder func(context.Context, Step, bool) error
+
 type execution struct {
+	record    Recorder
 	origins   map[string]planner.Origin
 	isolated  ExecuteIsolated
 	executor  engine.Executor
@@ -21,12 +24,16 @@ type execution struct {
 }
 
 func Run(ctx context.Context, m *manifest.Manifest, vars *variable.Context, executor engine.Executor) (Result, error) {
+	return RunRecorded(ctx, m, vars, executor, nil)
+}
+
+func RunRecorded(ctx context.Context, m *manifest.Manifest, vars *variable.Context, executor engine.Executor, record Recorder) (Result, error) {
 	plan, err := planner.Build(m, vars)
 	if err != nil {
 		return Result{Status: Error}, err
 	}
 
-	run := execution{executor: executor, vars: vars}
+	run := execution{executor: executor, vars: vars, record: record}
 
 	return run.start(ctx, m, plan)
 }
@@ -38,7 +45,8 @@ func (run execution) start(ctx context.Context, m *manifest.Manifest, plan []man
 	}
 
 	run.evaluator = evaluator
-	result := Result{Scenarios: run.scenarios(ctx, plan)}
+	steps, storageErr := run.scenarios(ctx, plan)
+	result := Result{Scenarios: steps}
 
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
@@ -46,6 +54,15 @@ func (run execution) start(ctx context.Context, m *manifest.Manifest, plan []man
 	for _, s := range m.Cleanup {
 		step := run.execute(cleanup, s, true)
 		result.Cleanup = append(result.Cleanup, step)
+
+		if err := run.save(cleanup, step, true); err != nil {
+			storageErr = err
+		}
+	}
+
+	if storageErr != nil {
+		result.Status = Error
+		return result, storageErr
 	}
 
 	result.summarize(ctx.Err() != nil)
@@ -53,7 +70,7 @@ func (run execution) start(ctx context.Context, m *manifest.Manifest, plan []man
 	return result, nil
 }
 
-func (run execution) scenarios(ctx context.Context, plan []manifest.Scenario) []Step {
+func (run execution) scenarios(ctx context.Context, plan []manifest.Scenario) ([]Step, error) {
 	steps := make([]Step, 0, len(plan))
 	statuses := map[string]Status{}
 
@@ -71,9 +88,24 @@ func (run execution) scenarios(ctx context.Context, plan []manifest.Scenario) []
 
 		statuses[s.ID] = step.Status
 		steps = append(steps, step)
+
+		if err := run.save(ctx, step, false); err != nil {
+			return steps, err
+		}
 	}
 
-	return steps
+	return steps, nil
+}
+
+func (run execution) save(ctx context.Context, step Step, cleanup bool) error {
+	if run.record == nil {
+		return nil
+	}
+
+	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+
+	return run.record(write, step, cleanup)
 }
 
 func (run execution) schedule(ctx context.Context, s manifest.Scenario, statuses map[string]Status) Step {
@@ -97,12 +129,14 @@ func (run execution) execute(ctx context.Context, s manifest.Scenario, cleanup b
 		return Step{ID: s.ID, Status: Error, Reason: "prazo esgotado"}
 	}
 
-	_, err := engine.ExecuteStep(ctx, run.executor, run.vars, s, func(resolved manifest.Scenario, obs engine.Observation) error {
+	obs, err := engine.ExecuteStep(ctx, run.executor, run.vars, s, func(resolved manifest.Scenario, obs engine.Observation) error {
 		results, err := run.evaluator.Evaluate(resolved, obs, run.vars)
 		step.Assertions = results
 
 		return err
 	})
+
+	step.Duration = obs.Duration
 
 	switch {
 	case err == nil:

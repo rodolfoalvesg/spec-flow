@@ -29,6 +29,17 @@ func (p *prepared) run(ctx context.Context, opts options, w io.Writer) (int, err
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 
+	store, err := openHistory(ctx)
+	if err != nil {
+		return technical, err
+	}
+
+	defer store.Close()
+
+	if err := store.Recover(ctx); err != nil {
+		return technical, errHistory
+	}
+
 	executor, err := httpexecutor.New(ctx, p.profile.Target(p.headers))
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
@@ -38,9 +49,9 @@ func (p *prepared) run(ctx context.Context, opts options, w io.Writer) (int, err
 		return technical, err
 	}
 
-	result, err := runner.Run(ctx, p.manifest, p.vars, executor)
+	result, err := p.record(ctx, store, executor)
 	if err != nil {
-		return invalid, err
+		return technical, err
 	}
 
 	if err := report(w, opts.report, p.runID, result); err != nil {

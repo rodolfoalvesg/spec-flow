@@ -135,3 +135,28 @@ func TestTechnicalErrorAndCleanupOrder(t *testing.T) {
 		t.Fatalf("%+v", result)
 	}
 }
+
+func TestStorageFailureStopsScenarios(t *testing.T) {
+	m := &manifest.Manifest{Scenarios: []manifest.Scenario{scenario("first"), scenario("second")}, Cleanup: []manifest.Scenario{scenario("cleanup")}}
+	vars, _ := variable.New(nil, nil, "", "")
+	var paths []string
+
+	executor := fake(func(ctx context.Context, r engine.ResolvedRequest) (engine.Observation, error) {
+		paths = append(paths, r.Path)
+
+		return engine.Observation{Status: 200}, nil
+	})
+
+	failure := errors.New("storage")
+	result, err := RunRecorded(t.Context(), m, vars, executor, func(ctx context.Context, s Step, cleanup bool) error {
+		if cleanup {
+			return nil
+		}
+
+		return failure
+	})
+
+	if !errors.Is(err, failure) || result.Status != Error || !slices.Equal(paths, []string{"/first", "/cleanup"}) {
+		t.Fatal(result, err, paths)
+	}
+}

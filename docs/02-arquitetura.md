@@ -79,3 +79,11 @@ O parser lê até 1 MiB mais um byte para detectar excesso. Por precaução, lim
 ## ADR provisório — Expansão no M3.1
 
 O plano de expansão mantém a regra separada do corpo para evitar armazenar valores resolvidos de segredos. A validação ocorre antes da execução. O identificador gerado combina um hash do ID base e o índice da regra (a partir de zero). O limite de 500 inclui casos gerados e cleanup. O executor isolado recebe o ID do caso e a requisição alterada. O adaptador do ambiente é responsável pelo provisionamento e descarte da fixture, inclusive se a API aceitar uma entrada inválida. A ausência desse adaptador impede a execução expandida.
+
+## ADR 010 — SQLite local e recuperação
+
+O adaptador `internal/storage/sqlite` usa `modernc.org/sqlite` com `database/sql` para manter a compilação Linux sem CGO. A migração 1 incorpora `schemas/storage.sql`. A migração 2 protege snapshots e resultados com triggers. O banco registra a versão em `PRAGMA user_version`. A atualização ocorre em transação e rejeita versões futuras. As duas migrações iniciais são aditivas. Uma migração incompatível futura exige backup prévio.
+
+WAL permite leituras durante a execução. Cada conexão ativa foreign keys e busy timeout de 5 segundos. Transações de escrita usam BEGIN IMMEDIATE. O bloqueio do processo acompanha o diretório de estado do banco. A recuperação exige o bloqueio exclusivo para evitar interromper uma execução legítima.
+
+O runner recebe um callback para registrar cada etapa. Cenário, assertions e evento final são gravados na mesma transação. Em falha de persistência, o motor interrompe novos cenários, tenta cleanup e sinaliza erro técnico. Apenas o adaptador conhece SQL. O hash do plano inclui o SHA-256 do manifesto original e a previsão serializada. Os snapshots sanitizados podem perder valores literais sensíveis e não garantem reprodução exata.

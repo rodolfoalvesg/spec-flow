@@ -67,7 +67,7 @@ func TestExamples(t *testing.T) {
 }
 
 func TestRun(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("TOKEN", "secret-value")
 	var calls atomic.Int32
 
@@ -115,7 +115,7 @@ func TestRun(t *testing.T) {
 }
 
 func TestLock(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	release, err := lock()
 	if err != nil {
 		t.Fatal(err)
