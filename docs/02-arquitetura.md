@@ -87,3 +87,9 @@ O adaptador `internal/storage/sqlite` usa `modernc.org/sqlite` com `database/sql
 WAL permite leituras durante a execução. Cada conexão ativa foreign keys e busy timeout de 5 segundos. Transações de escrita usam BEGIN IMMEDIATE. O bloqueio do processo acompanha o diretório de estado do banco. A recuperação exige o bloqueio exclusivo para evitar interromper uma execução legítima.
 
 O runner recebe um callback para registrar cada etapa. Cenário, assertions e evento final são gravados na mesma transação. Em falha de persistência, o motor interrompe novos cenários, tenta cleanup e sinaliza erro técnico. Apenas o adaptador conhece SQL. O hash do plano inclui o SHA-256 do manifesto original e a previsão serializada. Os snapshots sanitizados podem perder valores literais sensíveis e não garantem reprodução exata.
+
+## ADR 011 — API e interface local no M5.1
+
+O pacote `internal/app` reúne preparação, planejamento, bloqueio e persistência para a CLI e o servidor Echo. O navegador recebe uma interface React incorporada via `go:embed`. O servidor emite um token aleatório por inicialização e o link de entrada usa o fragmento para que o token fique fora da requisição HTTP inicial. A API exige `X-FlowSpec-Token`, Host local e Origin da própria interface em operações mutáveis. A autorização de variáveis de processo permanece no terminal.
+
+O catálogo da sessão guarda até 32 manifestos recentes e 32 perfis. Cada importação recebe JSON com o campo `yaml`. O servidor aceita até 32 planos simultâneos, com expiração de 15 minutos. O início de uma execução exige o bloqueio compartilhado com a CLI e grava o ID no SQLite antes da resposta 202. O M5.1 usa consultas periódicas de status. Eventos SSE e cancelamento individual ficam para o M5.2.

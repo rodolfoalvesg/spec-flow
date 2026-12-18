@@ -8,6 +8,7 @@ import (
 	"io"
 	"time"
 
+	"flowspec/internal/app"
 	"flowspec/internal/report"
 	"flowspec/internal/storage/sqlite"
 
@@ -21,7 +22,7 @@ func historyError(err error) (int, error) {
 	case errors.Is(err, sqlite.ErrRunning):
 		return invalid, err
 	default:
-		return technical, errHistory
+		return technical, app.ErrHistory
 	}
 }
 
@@ -35,7 +36,7 @@ func exportCommand(code *int) *cobra.Command {
 			return errors.New("use --format json ou junit")
 		}
 
-		store, err := openHistory(cmd.Context())
+		store, err := app.OpenHistory(cmd.Context())
 		if err != nil {
 			*code = technical
 			return err

@@ -33,7 +33,11 @@ func Load(path string) (Profile, error) {
 
 	defer f.Close()
 
-	raw, err := io.ReadAll(io.LimitReader(f, manifest.MaxBytes+1))
+	return Parse(f)
+}
+
+func Parse(r io.Reader) (Profile, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, manifest.MaxBytes+1))
 	if err != nil || len(raw) > manifest.MaxBytes {
 		return Profile{}, ErrProfile
 	}

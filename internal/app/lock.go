@@ -1,4 +1,4 @@
-package cli
+package app
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"syscall"
 )
 
-func lock() (func(), error) {
+func Lock() (func(), error) {
 	dir, err := stateDir()
 	if err != nil {
 		return nil, err

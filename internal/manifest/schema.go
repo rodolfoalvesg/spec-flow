@@ -8,6 +8,7 @@ import (
 	"flowspec/schemas"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"go.yaml.in/yaml/v3"
 )
 
 var schema = sync.OnceValues(func() (*jsonschema.Schema, error) {
@@ -26,7 +27,7 @@ var schema = sync.OnceValues(func() (*jsonschema.Schema, error) {
 	return c.Compile(url)
 })
 
-func validateSchema(value any) error {
+func validateSchema(value any, node *yaml.Node) error {
 	s, err := schema()
 	if err != nil {
 		return err
@@ -42,5 +43,5 @@ func validateSchema(value any) error {
 		v = v.Causes[0]
 	}
 
-	return &ParseError{Reason: "manifesto inválido em /" + strings.Join(v.InstanceLocation, "/")}
+	return &ParseError{Line: sourceLine(node, v.InstanceLocation), Reason: "manifesto inválido em /" + strings.Join(v.InstanceLocation, "/")}
 }

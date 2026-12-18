@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"regexp"
 	"strings"
@@ -16,18 +17,30 @@ const maxDepth = 128
 var number = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]{1,4})?$`)
 
 func decodeYAML(raw []byte) (any, error) {
+	node, err := documentNode(raw)
+	if err != nil {
+		return nil, err
+	}
+
+	return convertNode(node, 0)
+}
+
+func documentNode(raw []byte) (*yaml.Node, error) {
 	d := yaml.NewDecoder(bytes.NewReader(raw))
 
 	var doc yaml.Node
-	if d.Decode(&doc) != nil {
-		return nil, &ParseError{0, "YAML inválido ou vazio"}
+	if err := d.Decode(&doc); err != nil {
+		var line int
+		fmt.Sscanf(err.Error(), "yaml: line %d:", &line)
+
+		return nil, &ParseError{line, "YAML inválido ou vazio"}
 	}
 
 	if !errors.Is(d.Decode(new(yaml.Node)), io.EOF) {
 		return nil, &ParseError{0, "esperado um único documento YAML"}
 	}
 
-	return convertNode(doc.Content[0], 0)
+	return doc.Content[0], nil
 }
 
 func convertNode(n *yaml.Node, depth int) (any, error) {
