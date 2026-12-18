@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"flowspec/internal/app"
 	"flowspec/internal/environment"
 	httpexecutor "flowspec/internal/executor/http"
 	"flowspec/internal/manifest"
@@ -16,16 +17,6 @@ import (
 
 	"github.com/spf13/cobra"
 )
-
-type savedEnvironment struct {
-	SourceHash  string `json:"source_hash"`
-	Target      string `json:"target"`
-	Disposable  bool   `json:"disposable"`
-	Loopback    bool   `json:"allow_loopback"`
-	Private     bool   `json:"allow_private"`
-	Reusable    bool   `json:"reusable"`
-	GeneratorID string `json:"generator_id"`
-}
 
 func replayCommand(code *int) *cobra.Command {
 	var opts options
@@ -52,7 +43,7 @@ func replayCommand(code *int) *cobra.Command {
 			return err
 		}
 
-		*code, err = p.run(cmd.Context(), opts, cmd.OutOrStdout())
+		*code, err = runPlan(p, cmd.Context(), opts, cmd.OutOrStdout())
 
 		return err
 	}
@@ -61,7 +52,7 @@ func replayCommand(code *int) *cobra.Command {
 }
 
 func loadSource(ctx context.Context, id string) (sqlite.ReplaySource, error) {
-	store, err := openHistory(ctx)
+	store, err := app.OpenHistory(ctx)
 	if err != nil {
 		return sqlite.ReplaySource{}, err
 	}
@@ -71,7 +62,7 @@ func loadSource(ctx context.Context, id string) (sqlite.ReplaySource, error) {
 	return store.ReplaySource(ctx, id)
 }
 
-func prepareReplay(source sqlite.ReplaySource, opts options, exact bool) (*prepared, error) {
+func prepareReplay(source sqlite.ReplaySource, opts options, exact bool) (*app.Prepared, error) {
 	if strings.Contains(source.Content, "[REDACTED]") {
 		return nil, errors.New("snapshot incompleto após sanitização; execute o manifesto original com run")
 	}
@@ -83,25 +74,25 @@ func prepareReplay(source sqlite.ReplaySource, opts options, exact bool) (*prepa
 
 	hash, err := hex.DecodeString(source.ManifestHash)
 	if err != nil || len(hash) != len(m.SHA256) {
-		return nil, errHistory
+		return nil, app.ErrHistory
 	}
 
 	copy(m.SHA256[:], hash)
 
-	var saved savedEnvironment
+	var saved app.SavedEnvironment
 	if err := json.Unmarshal([]byte(source.Environment), &saved); err != nil {
-		return nil, errHistory
+		return nil, app.ErrHistory
 	}
 
 	if saved.SourceHash != "" && saved.SourceHash != fmt.Sprintf("%x", sha256.Sum256([]byte(source.Content))) {
 		return nil, errors.New("snapshot divergente do manifesto original")
 	}
 
-	p := newPrepared(m)
-	p.parent = source.ID
+	p := app.New(m)
+	p.Parent = source.ID
 
 	if opts.env != "" {
-		p.profile, err = environment.Load(opts.env)
+		p.Profile, err = environment.Load(opts.env)
 		if err != nil {
 			return nil, err
 		}
@@ -114,19 +105,19 @@ func prepareReplay(source sqlite.ReplaySource, opts options, exact bool) (*prepa
 			return nil, err
 		}
 
-		p.profile = environment.Profile{BaseURL: saved.Target, Disposable: saved.Disposable, AllowLoopback: saved.Loopback, AllowPrivate: saved.Private}
+		p.Profile = environment.Profile{BaseURL: saved.Target, Disposable: saved.Disposable, AllowLoopback: saved.Loopback, AllowPrivate: saved.Private}
 	}
 
 	if exact {
-		if !p.profile.Disposable {
+		if !p.Profile.Disposable {
 			return nil, errors.New("--exact-inputs exige um ambiente descartável")
 		}
 
-		p.seed, p.generatorID = source.Seed, saved.GeneratorID
-		if p.generatorID == "" {
-			p.generatorID = source.ID
+		p.Seed, p.GeneratorID = source.Seed, saved.GeneratorID
+		if p.GeneratorID == "" {
+			p.GeneratorID = source.ID
 		}
 	}
 
-	return p.compile()
+	return p.Compile()
 }

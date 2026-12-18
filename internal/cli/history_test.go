@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"flowspec/internal/app"
 	"flowspec/internal/storage/sqlite"
 )
 
@@ -56,14 +57,14 @@ func TestHistory(t *testing.T) {
 func TestHistoryDuringExecution(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	ctx := t.Context()
-	store, err := openHistory(ctx)
+	store, err := app.OpenHistory(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	defer store.Close()
 
-	release, err := lock()
+	release, err := app.Lock()
 	if err != nil {
 		t.Fatal(err)
 	}

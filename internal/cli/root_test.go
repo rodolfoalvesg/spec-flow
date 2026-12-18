@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"flowspec/internal/app"
 	"flowspec/internal/report"
 )
 
@@ -62,7 +63,7 @@ func TestExamples(t *testing.T) {
 	invoke(t, ctx, 2, "run", manifest, "--env", profile)
 
 	raw := invoke(t, ctx, 0, "plan", manifest, "--env", profile, "--expand", "--report", "json")
-	var plan preview
+	var plan app.Preview
 	if err := json.Unmarshal([]byte(raw), &plan); err != nil || plan.Requests != 8 || plan.Generated != 2 || !plan.Write || !plan.Steps[7].Cleanup {
 		t.Fatal(raw)
 	}
@@ -118,7 +119,7 @@ func TestRun(t *testing.T) {
 
 func TestLock(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	release, err := lock()
+	release, err := app.Lock()
 	if err != nil {
 		t.Fatal(err)
 	}

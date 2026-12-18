@@ -31,6 +31,7 @@ func Execute(ctx context.Context, args []string, out, stderr io.Writer) int {
 
 	code := success
 	root.AddCommand(
+		startCommand(&code),
 		historyCommand(&code),
 		exportCommand(&code),
 		replayCommand(&code),
@@ -90,7 +91,7 @@ func command(name, description string, code *int) *cobra.Command {
 		}
 
 		if name == "run" {
-			*code, err = p.run(cmd.Context(), opts, cmd.OutOrStdout())
+			*code, err = runPlan(p, cmd.Context(), opts, cmd.OutOrStdout())
 			return err
 		}
 
@@ -98,7 +99,7 @@ func command(name, description string, code *int) *cobra.Command {
 			return output(cmd.OutOrStdout(), opts.report, map[string]bool{"valid": true}, "Manifesto válido\n")
 		}
 
-		return p.preview(cmd.OutOrStdout(), opts)
+		return previewPlan(p, cmd.OutOrStdout(), opts)
 	}
 
 	return cmd

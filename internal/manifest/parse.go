@@ -14,12 +14,17 @@ func Parse(r io.Reader) (*Manifest, error) {
 		return nil, err
 	}
 
-	value, err := decodeYAML(raw)
+	node, err := documentNode(raw)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := validateSchema(value); err != nil {
+	value, err := convertNode(node, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := validateSchema(value, node); err != nil {
 		return nil, err
 	}
 

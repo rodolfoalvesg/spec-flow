@@ -127,3 +127,35 @@ Também é possível gerar a saída durante `run` ou `replay` com `--report json
 O replay recompila o manifesto armazenado e gera nova seed, novo ID e novas capturas. O campo `parent_run_id` vincula a execução à original enquanto ela estiver no histórico. Confirme escritas novamente. O perfil é opcional apenas quando o histórico contém uma origem reutilizável sem headers, segredos ou caminho base adicional. Para registros do M4.1, informe `--env`. As credenciais vêm do ambiente atual.
 
 O replay recusa snapshots com valores removidos. Nesse caso, use `run` com o arquivo original. Em um perfil descartável, `--exact-inputs` repete somente os valores dos geradores da execução de referência. As respostas, credenciais e o estado externo da API podem mudar.
+
+## Interface local e API (M5.1)
+
+O binário inclui a interface React compilada. Para iniciar o servidor com o perfil de exemplo, execute os comandos abaixo na raiz do projeto.
+
+```sh
+go build -o /tmp/flowspec ./cmd/flowspec
+/tmp/flowspec start --port 9090 --env examples/local.yaml
+```
+
+Abra o link completo impresso no terminal. Ele contém a chave da sessão no fragmento da URL. Não compartilhe o link. A interface guarda a chave na aba e remove o fragmento da barra de endereços. O servidor escuta somente em `127.0.0.1`. Para encerrar, use Ctrl+C.
+
+1. Selecione o ambiente. Sem `--env`, edite o perfil sugerido ou importe um YAML em **+ Ambiente**. Perfis com `allowed_secrets` precisam ser autorizados pelo terminal com `--env`.
+2. Cole um manifesto ou importe `examples/users.yaml`. Use **Gerar plano** para validar sem chamar a API alvo.
+3. Confira destino, métodos, dependências e limpeza. A prévia de expansão é informativa. Edite o manifesto ou troque de ambiente para descartar o plano.
+4. Com uma API de teste disponível no endereço selecionado, confirme as escritas quando necessário e use **Executar plano**. A interface consulta o estado até o término e permite baixar JSON e JUnit.
+
+Perfis importados e planos ficam em memória durante a sessão. Os planos expiram em 15 minutos e são consumidos uma vez. A CLI e a interface usam o mesmo histórico SQLite e o mesmo bloqueio de execução.
+
+### Desenvolvimento do frontend
+
+Com Node.js 22 e npm, atualize os arquivos incorporados após modificar `web/src`.
+
+```sh
+cd web
+npm ci
+npm run build
+cd ..
+go build -o /tmp/flowspec ./cmd/flowspec
+```
+
+O código em `web/dist` acompanha o repositório para permitir o build Go sem Node.js. A interface não depende de CDN.

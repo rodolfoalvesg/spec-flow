@@ -40,7 +40,7 @@ func readReport(t *testing.T, raw string) report.Run {
 		t.Fatal(err)
 	}
 
-	if r.ID == "" || r.Engine != "m4.2" || r.Schema != "1.0" || r.Status != "PASSED" {
+	if r.ID == "" || r.Engine != "m5.1" || r.Schema != "1.0" || r.Status != "PASSED" {
 		t.Fatal(raw)
 	}
 

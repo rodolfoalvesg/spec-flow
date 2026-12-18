@@ -71,3 +71,12 @@ func TestInvalid(t *testing.T) {
 		})
 	}
 }
+
+func TestSchemaLine(t *testing.T) {
+	_, err := Parse(strings.NewReader(strings.Replace(valid, "method: GET", "method: INVALID", 1)))
+	var diagnostic *ParseError
+
+	if !errors.As(err, &diagnostic) || diagnostic.Line != 6 {
+		t.Fatalf("linha esperada 6, recebido %v", err)
+	}
+}
