@@ -23,27 +23,9 @@ type resolver interface {
 }
 
 func resolveTarget(ctx context.Context, env Environment, dns resolver) (string, error) {
-	u, err := url.Parse(env.BaseURL)
-	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(env.BaseURL, "?#") || strings.HasSuffix(u.Host, ":") {
-		return "", ErrTarget
-	}
-
-	port := u.Port()
-	switch u.Scheme {
-	case "http":
-		if port == "" {
-			port = "80"
-		}
-	case "https":
-		if port == "" {
-			port = "443"
-		}
-	default:
-		return "", ErrTarget
-	}
-
-	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
-		return "", ErrTarget
+	u, port, err := ParseTarget(env.BaseURL)
+	if err != nil {
+		return "", err
 	}
 
 	ips, err := dns.LookupNetIP(ctx, "ip", u.Hostname())
@@ -81,4 +63,31 @@ func pinnedDial(address string) func(context.Context, string, string) (net.Conn,
 		var dialer net.Dialer
 		return dialer.DialContext(ctx, network, address)
 	}
+}
+
+func ParseTarget(raw string) (*url.URL, string, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") || strings.HasSuffix(u.Host, ":") {
+		return nil, "", ErrTarget
+	}
+
+	port := u.Port()
+	switch u.Scheme {
+	case "http":
+		if port == "" {
+			port = "80"
+		}
+	case "https":
+		if port == "" {
+			port = "443"
+		}
+	default:
+		return nil, "", ErrTarget
+	}
+
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return nil, "", ErrTarget
+	}
+
+	return u, port, nil
 }
