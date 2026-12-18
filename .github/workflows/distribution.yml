@@ -1,0 +1,41 @@
+name: Distribuição Linux
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Verificar reprodutibilidade
+        run: |
+          ./scripts/build.sh
+          cp dist/SHA256SUMS "$RUNNER_TEMP/first"
+          ./scripts/build.sh
+          cmp "$RUNNER_TEMP/first" dist/SHA256SUMS
+          git diff --exit-code -- web/dist
+      - name: Testar instalação e código
+        run: |
+          ./scripts/check-release.sh
+          go test -race ./...
+          go vet ./...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flowspec-linux-amd64
+          path: dist/
+          if-no-files-found: error

@@ -1,5 +1,35 @@
 # FlowSpec
 
+O FlowSpec valida e executa cenários HTTP pela linha de comando ou por uma interface local.
+
+## Instalação no Linux amd64 (M6.2)
+
+Baixe o artefato `flowspec-linux-amd64` de uma execução bem-sucedida do workflow **Distribuição Linux** no GitHub Actions. Extraia o ZIP e abra o terminal na pasta que contém `SHA256SUMS`. O executável inclui a interface e o SQLite. Para usá-lo, basta ter Linux x86-64.
+
+```sh
+sha256sum -c SHA256SUMS &&
+  install -Dm755 flowspec-linux-amd64 "$HOME/.local/bin/flowspec"
+"$HOME/.local/bin/flowspec" --version
+"$HOME/.local/bin/flowspec" start
+```
+
+Confirme que os dois arquivos passaram na verificação. Abra o endereço impresso no terminal e mantenha o link privado, pois ele contém o token da sessão. Se a porta estiver ocupada, use `start --port 9091`. Encerre com Ctrl+C.
+
+Para atualizar, encerre o servidor e repita a instalação. Para desinstalar, remova `~/.local/bin/flowspec`. O histórico permanece em `${XDG_STATE_HOME:-$HOME/.local/state}/flowspec`.
+
+## Gerar e testar a distribuição
+
+Na raiz do projeto em Linux amd64, use Go 1.26.8, Node.js 22.16.0 com npm, Python 3 e curl.
+
+```sh
+./scripts/build.sh
+./scripts/check-release.sh
+```
+
+A pasta `dist/` contém o executável, o inventário CycloneDX `flowspec.cdx.json` e os hashes SHA-256. O inventário cobre os módulos ligados ao binário Go e as dependências de produção do lockfile da interface. O teste usa uma instalação temporária, um banco isolado e a porta local 19431.
+
+## Desenvolvimento
+
 Implementação inicial do [roadmap](docs/07-roadmap.md). O pacote Go `internal/manifest` oferece `manifest.Parse(io.Reader)` para ler e validar o [manifesto v1](docs/03-manifesto.md). O resultado contém o SHA-256 dos bytes originais. Entradas inválidas retornam `*manifest.ParseError`.
 
 Com Go 1.26.8, execute os testes na raiz do projeto.

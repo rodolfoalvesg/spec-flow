@@ -15,6 +15,7 @@ import (
 	"flowspec/internal/environment"
 	"flowspec/internal/manifest"
 	"flowspec/internal/storage/sqlite"
+	"flowspec/internal/version"
 
 	"github.com/labstack/echo/v4"
 )
@@ -52,7 +53,7 @@ func (a *api) handler(host, token string) http.Handler {
 	e.Use(guard(host, token), a.limitWork)
 
 	g := e.Group("/api/v1")
-	g.GET("/health", func(c echo.Context) error { return c.JSON(200, echo.Map{"version": "m6.1", "status": "ok"}) })
+	g.GET("/health", func(c echo.Context) error { return c.JSON(200, echo.Map{"version": version.Current, "status": "ok"}) })
 	g.POST("/manifests", a.importManifest)
 	g.GET("/manifests/:id", a.manifest)
 	g.GET("/environments", a.environments)
