@@ -23,10 +23,12 @@ type Scenario struct {
 		TimeoutMS    int `json:"timeout_ms"`
 	}
 
-	Assertions []struct {
-		Type, Pointer, Header, Expression string
-		Value                             json.RawMessage
-	}
+	Assertions []Assertion
+}
+
+type Assertion struct {
+	Type, Pointer, Header, Expression string
+	Value                             json.RawMessage
 }
 
 type Rule struct {

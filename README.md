@@ -29,7 +29,17 @@ go test -v ./internal/executor/http
 
 Crie um `variable.Context` por execução com as variáveis declaradas, apenas os segredos autorizados, a seed e o ID da execução. `planner.Build` valida as referências e ordena os cenários pelo algoritmo de Kahn. Em caso de empate, prevalece a ordem de declaração. O planejamento não envia requisições.
 
-`engine.ExecuteStep` resolve templates, envia uma requisição e chama o avaliador fornecido. As capturas só são publicadas quando a avaliação e todas as extrações por JSON Pointer passam. O teste abaixo usa um avaliador específico para o exemplo e executa a limpeza separadamente. A avaliação geral e o agendamento automático de cleanup ficam para o M2.2.
+`engine.ExecuteStep` resolve templates, envia uma requisição e chama o avaliador fornecido. As capturas só são publicadas quando a avaliação e todas as extrações por JSON Pointer passam.
+
+## Assertions e limpeza automática (M2.2)
+
+Passe o manifesto validado, um contexto de variáveis novo e o executor autorizado para `runner.Run(ctx, m, vars, executor)`. O planejamento e a compilação CEL ocorrem antes da primeira requisição. Erros nessa fase são retornados diretamente. Consulte `Result.Status`, `Result.Scenarios` e `Result.Cleanup` para verificar o resultado da execução.
+
+As regras disponíveis são `status`, `exists`, `equals`, `header_equals` e `cel`. O avaliador distingue um campo ausente de um campo com valor nulo. A comparação estrutural de JSON preserva a precisão decimal. Expressões CEL devem resultar em booleano e têm limites de 4.096 caracteres e 10.000 unidades de custo.
+
+Uma divergência produz `FAILED`. Erros técnicos produzem `ERROR`. Dependentes ficam `BLOCKED` e cenários independentes continuam. A limpeza segue a ordem declarada e tem um prazo próprio de 30 segundos, inclusive após cancelamento. Uma captura indisponível gera `SKIPPED` na limpeza. Uma falha de limpeza eleva o resultado global para `ERROR`.
+
+O teste a seguir executa o CRUD de usuários em um servidor local, incluindo o cadastro duplicado com status esperado 409 e o DELETE automático.
 
 ```sh
 go test -v ./internal/engine -run TestUsersCRUD

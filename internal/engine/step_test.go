@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
+
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +14,7 @@ import (
 	"flowspec/internal/engine"
 	httpexecutor "flowspec/internal/executor/http"
 	"flowspec/internal/manifest"
-	"flowspec/internal/planner"
+	"flowspec/internal/runner"
 	"flowspec/internal/variable"
 )
 
@@ -36,11 +36,6 @@ func TestUsersCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	plan, err := planner.Build(m, vars)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	server := httptest.NewServer(userAPI())
 	defer server.Close()
 
@@ -49,44 +44,14 @@ func TestUsersCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, s := range append(plan, m.Cleanup...) {
-		if _, err := engine.ExecuteStep(t.Context(), executor, vars, s, checkUser); err != nil {
-			t.Fatalf("%s: %v", s.ID, err)
-		}
-	}
-}
-
-func checkUser(s manifest.Scenario, obs engine.Observation) error {
-	if string(s.Assertions[0].Value) != fmt.Sprint(obs.Status) {
-		return fmt.Errorf("status %d", obs.Status)
+	result, err := runner.Run(t.Context(), m, vars, executor)
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if len(s.Assertions) == 1 {
-		return nil
+	if result.Status != runner.Passed || len(result.Scenarios) != 5 || len(result.Cleanup) != 1 || result.Cleanup[0].Status != runner.Passed {
+		t.Fatalf("CRUD: %+v", result)
 	}
-
-	var user map[string]string
-	if err := json.Unmarshal(obs.Body, &user); err != nil {
-		return err
-	}
-
-	a := s.Assertions[1]
-	if a.Type == "exists" && user["id"] == "" {
-		return errors.New("ID ausente")
-	}
-
-	if a.Type == "equals" {
-		var expected string
-		if err := json.Unmarshal(a.Value, &expected); err != nil {
-			return err
-		}
-
-		if expected == "" || user[a.Pointer[1:]] != expected {
-			return errors.New("campo inesperado")
-		}
-	}
-
-	return nil
 }
 
 func userAPI() http.Handler {

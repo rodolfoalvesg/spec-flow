@@ -17,7 +17,7 @@ func (c *Context) Capture(rules map[string]string, body []byte) error {
 		return nil
 	}
 
-	root, err := decode(body)
+	root, err := DecodeJSON(body)
 	if err != nil {
 		return err
 	}
