@@ -12,12 +12,12 @@ import (
 )
 
 type prepared struct {
-	manifest    *manifest.Manifest
-	profile     environment.Profile
-	vars        *variable.Context
-	headers     map[string]string
-	plan        planner.ExpandedPlan
-	runID, seed string
+	manifest                         *manifest.Manifest
+	profile                          environment.Profile
+	vars                             *variable.Context
+	headers                          map[string]string
+	plan                             planner.ExpandedPlan
+	runID, seed, parent, generatorID string
 }
 
 func prepare(path string, opts options) (*prepared, error) {
@@ -33,7 +33,7 @@ func prepare(path string, opts options) (*prepared, error) {
 		return nil, err
 	}
 
-	p := &prepared{manifest: m, runID: rand.Text(), seed: rand.Text()}
+	p := newPrepared(m)
 
 	if opts.env != "" {
 		p.profile, err = environment.Load(opts.env)
@@ -42,12 +42,23 @@ func prepare(path string, opts options) (*prepared, error) {
 		}
 	}
 
+	return p.compile()
+}
+
+func newPrepared(m *manifest.Manifest) *prepared {
+	id := rand.Text()
+
+	return &prepared{manifest: m, runID: id, generatorID: id, seed: rand.Text()}
+}
+
+func (p *prepared) compile() (*prepared, error) {
+	m := p.manifest
 	secrets, err := p.profile.Secrets()
 	if err != nil {
 		return nil, err
 	}
 
-	p.vars, err = variable.New(m.Variables, secrets, p.seed, p.runID)
+	p.vars, err = variable.New(m.Variables, secrets, p.seed, p.generatorID)
 	if err != nil {
 		return nil, err
 	}

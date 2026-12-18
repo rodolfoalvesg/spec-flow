@@ -103,3 +103,27 @@ A listagem mostra data UTC, ID, estado e código de erro. A retenção automáti
 O histórico guarda uma cópia sanitizada do manifesto declarado, um resumo do plano, a origem HTTP, hashes, seed, resultados por cenário e assertion e eventos. O manifesto pode conter dados literais das fixtures. Use dados sintéticos e referências `${env.NOME}` para credenciais. Os valores resolvidos de headers, as capturas e os corpos recebidos da API não são registrados.
 
 Se o processo for interrompido, o próximo `run` ou `history` que obtiver o bloqueio marca os registros pendentes em `RUNNING` como `ERROR` com código `INTERRUPTED`. Nenhuma operação HTTP é repetida. Verifique a API de teste caso a interrupção tenha ocorrido antes do cleanup.
+
+## Relatórios e replay (M4.2)
+
+Use `history` para obter o ID e exportar uma execução concluída sem enviar requisições à API.
+
+```sh
+/tmp/flowspec history
+/tmp/flowspec report RUN_ID --format json > resultado.json
+/tmp/flowspec report RUN_ID --format junit > resultado.xml
+```
+
+Substitua `RUN_ID` pelo identificador exibido. O JSON inclui a ordem do plano, dependências, status HTTP, duração, resultados das assertions e cleanup. Em caso de falha, `failures` lista os cenários ancestrais em ordem e orientações para preparar a fixture. O JUnit agrupa cenários e limpeza na mesma suíte e representa bloqueios como testes ignorados. Os relatórios omitem corpos, credenciais, headers e valores capturados. Registros anteriores ao M4.2 não incluem o status HTTP observado.
+
+Também é possível gerar a saída durante `run` ou `replay` com `--report json` ou `--report junit`. Esses comandos mantêm o código de saída da execução. O comando `report` retorna zero se a exportação for bem-sucedida, mesmo quando o teste falhou.
+
+### Reexecutar com dados novos
+
+```sh
+/tmp/flowspec replay RUN_ID --env examples/local.yaml --confirm-write
+```
+
+O replay recompila o manifesto armazenado e gera nova seed, novo ID e novas capturas. O campo `parent_run_id` vincula a execução à original enquanto ela estiver no histórico. Confirme escritas novamente. O perfil é opcional apenas quando o histórico contém uma origem reutilizável sem headers, segredos ou caminho base adicional. Para registros do M4.1, informe `--env`. As credenciais vêm do ambiente atual.
+
+O replay recusa snapshots com valores removidos. Nesse caso, use `run` com o arquivo original. Em um perfil descartável, `--exact-inputs` repete somente os valores dos geradores da execução de referência. As respostas, credenciais e o estado externo da API podem mudar.

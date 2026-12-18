@@ -137,6 +137,7 @@ func (run execution) execute(ctx context.Context, s manifest.Scenario, cleanup b
 	})
 
 	step.Duration = obs.Duration
+	step.HTTPStatus = obs.Status
 
 	switch {
 	case err == nil:

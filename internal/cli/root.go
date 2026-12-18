@@ -32,6 +32,8 @@ func Execute(ctx context.Context, args []string, out, stderr io.Writer) int {
 	code := success
 	root.AddCommand(
 		historyCommand(&code),
+		exportCommand(&code),
+		replayCommand(&code),
 		command("validate", "Validar o manifesto", &code),
 		command("plan", "Visualizar o plano sem enviar requisições", &code),
 		command("run", "Executar o plano", &code),
@@ -58,7 +60,12 @@ func command(name, description string, code *int) *cobra.Command {
 	cmd := &cobra.Command{Use: name + " MANIFESTO", Short: description, Args: cobra.ExactArgs(1)}
 
 	cmd.Flags().StringVar(&opts.env, "env", "", "perfil YAML do ambiente")
-	cmd.Flags().StringVar(&opts.report, "report", "text", "formato de saída: text ou json")
+	formats := "text ou json"
+	if name == "run" {
+		formats = "text, json ou junit"
+	}
+
+	cmd.Flags().StringVar(&opts.report, "report", "text", "formato de saída: "+formats)
 
 	if name == "run" {
 		cmd.Flags().BoolVar(&opts.confirm, "confirm-write", false, "autorizar requisições de escrita")
@@ -69,8 +76,8 @@ func command(name, description string, code *int) *cobra.Command {
 	}
 
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		if opts.report != "text" && opts.report != "json" {
-			return errors.New("use --report text ou json")
+		if !validReport(opts.report) || opts.report == "junit" && name != "run" {
+			return errors.New("use --report " + formats)
 		}
 
 		if name != "validate" && opts.env == "" {
@@ -95,4 +102,8 @@ func command(name, description string, code *int) *cobra.Command {
 	}
 
 	return cmd
+}
+
+func validReport(format string) bool {
+	return format == "text" || format == "json" || format == "junit"
 }

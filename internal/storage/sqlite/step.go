@@ -12,8 +12,8 @@ import (
 func (s *Store) Record(ctx context.Context, id string, step runner.Step, cleanup bool) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, `INSERT INTO scenario_results(run_id,scenario_id,status,duration_ms,evidence_json)
- SELECT id,?,?,?,json_object('cleanup',?) FROM runs WHERE id=? AND status='RUNNING'`,
-			step.ID, step.Status, step.Duration.Milliseconds(), cleanup, id)
+ SELECT id,?,?,?,json_object('cleanup',?,'http_status',?) FROM runs WHERE id=? AND status='RUNNING'`,
+			step.ID, step.Status, step.Duration.Milliseconds(), cleanup, step.HTTPStatus, id)
 		if err != nil {
 			return err
 		}
