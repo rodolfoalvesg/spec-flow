@@ -31,6 +31,7 @@ func Execute(ctx context.Context, args []string, out, stderr io.Writer) int {
 
 	code := success
 	root.AddCommand(
+		historyCommand(&code),
 		command("validate", "Validar o manifesto", &code),
 		command("plan", "Visualizar o plano sem enviar requisições", &code),
 		command("run", "Executar o plano", &code),

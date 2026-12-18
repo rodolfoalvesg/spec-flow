@@ -78,7 +78,7 @@ Com uma API de teste compatível em `127.0.0.1:8080`, o comando abaixo cria, alt
 /tmp/flowspec run examples/users.yaml --env examples/local.yaml --confirm-write --report json
 ```
 
-Use `--report json` para saída estruturada em stdout. Diagnósticos vão para stderr. O resumo omite os headers, os corpos e as capturas. O bloqueio no diretório de cache do usuário impede execuções simultâneas. Ctrl+C cancela a execução e permite a tentativa de limpeza.
+Use `--report json` para saída estruturada em stdout. Diagnósticos vão para stderr. O resumo omite os headers, os corpos e as capturas. O bloqueio no diretório de estado do usuário impede execuções simultâneas. Ctrl+C cancela a execução e permite a tentativa de limpeza.
 
 | Código | Resultado |
 |---|---|
@@ -87,3 +87,19 @@ Use `--report json` para saída estruturada em stdout. Diagnósticos vão para s
 | 2 | Configuração inválida ou confirmação ausente |
 | 3 | Erro técnico ou falha de limpeza |
 | 130 | Cancelamento |
+
+## Histórico local (M4.1)
+
+O comando `run` registra as execuções no SQLite em `$XDG_STATE_HOME/flowspec/history.db`. Sem essa variável, o caminho padrão é `~/.local/state/flowspec/history.db`. Os comandos `validate` e `plan` não criam o banco.
+
+```sh
+/tmp/flowspec history
+/tmp/flowspec history --report json
+/tmp/flowspec history --prune
+```
+
+A listagem mostra data UTC, ID, estado e código de erro. A retenção automática após cada execução remove registros concluídos com mais de 30 dias ou fora dos 1.000 mais recentes. A opção `--prune` aplica essa mesma política imediatamente. Execuções ativas são preservadas.
+
+O histórico guarda uma cópia sanitizada do manifesto declarado, um resumo do plano, a origem HTTP, hashes, seed, resultados por cenário e assertion e eventos. O manifesto pode conter dados literais das fixtures. Use dados sintéticos e referências `${env.NOME}` para credenciais. Os valores resolvidos de headers, as capturas e os corpos recebidos da API não são registrados.
+
+Se o processo for interrompido, o próximo `run` ou `history` que obtiver o bloqueio marca os registros pendentes em `RUNNING` como `ERROR` com código `INTERRUPTED`. Nenhuma operação HTTP é repetida. Verifique a API de teste caso a interrupção tenha ocorrido antes do cleanup.

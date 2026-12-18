@@ -3,6 +3,7 @@ package manifest
 import "encoding/json"
 
 type Manifest struct {
+	source             []byte
 	Version, Name      string
 	Variables          map[string]any
 	Requirements       []struct{ ID, Description string }
