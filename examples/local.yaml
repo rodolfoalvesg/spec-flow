@@ -3,3 +3,4 @@ base_url: http://127.0.0.1:8080
 headers: {}
 allowed_secrets: []
 disposable: true
+allow_loopback: true

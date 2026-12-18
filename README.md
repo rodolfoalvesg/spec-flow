@@ -56,3 +56,34 @@ Para executar, use `runner.RunExpanded` com `Enabled` e `Disposable` ativos. A f
 ```sh
 go test -v ./internal/engine -run TestUsersExpansion
 ```
+
+## CLI (M3.2)
+
+Compile o binário no Linux e confira o plano antes de executar.
+
+```sh
+go build -o /tmp/flowspec ./cmd/flowspec
+/tmp/flowspec validate examples/users.yaml
+/tmp/flowspec plan examples/users.yaml --env examples/local.yaml
+/tmp/flowspec plan examples/users.yaml --env examples/local.yaml --expand
+```
+
+`validate` verifica o manifesto, as dependências, as regras de expansão e as expressões CEL. Informe também `--env` se houver referências a segredos. O perfil autoriza a leitura de variáveis do processo por `allowed_secrets`. Um header pode usar `Bearer ${env.API_TOKEN}` quando `API_TOKEN` estiver autorizado e definido. Os campos opcionais `allow_loopback` e `allow_private` ficam desativados por padrão.
+
+`plan` não faz requisições nem resolve DNS. Exibe a origem HTTP, a ordem, os métodos, as dependências e o orçamento máximo de requisições. `--expand` inclui os casos gerados apenas na previsão. A execução expandida permanece na API Go, que exige um adaptador de isolamento.
+
+Com uma API de teste compatível em `127.0.0.1:8080`, o comando abaixo cria, altera e exclui dados. POST, PUT, PATCH e DELETE exigem confirmação, inclusive no cleanup.
+
+```sh
+/tmp/flowspec run examples/users.yaml --env examples/local.yaml --confirm-write --report json
+```
+
+Use `--report json` para saída estruturada em stdout. Diagnósticos vão para stderr. O resumo omite os headers, os corpos e as capturas. O bloqueio no diretório de cache do usuário impede execuções simultâneas. Ctrl+C cancela a execução e permite a tentativa de limpeza.
+
+| Código | Resultado |
+|---|---|
+| 0 | Validação, plano ou execução bem-sucedida |
+| 1 | Falha de assertion |
+| 2 | Configuração inválida ou confirmação ausente |
+| 3 | Erro técnico ou falha de limpeza |
+| 130 | Cancelamento |
