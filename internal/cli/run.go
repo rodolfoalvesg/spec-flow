@@ -54,7 +54,13 @@ func (p *prepared) run(ctx context.Context, opts options, w io.Writer) (int, err
 		return technical, err
 	}
 
-	if err := report(w, opts.report, p.runID, result); err != nil {
+	if opts.report == "text" {
+		err = writeText(w, p.runID, result)
+	} else {
+		_, err = export(ctx, store, p.runID, opts.report, w)
+	}
+
+	if err != nil {
 		return technical, err
 	}
 

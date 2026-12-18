@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"flowspec/internal/report"
 )
 
 const sample = `version: '1.0'
@@ -105,7 +107,7 @@ func TestRun(t *testing.T) {
 	}
 
 	raw := invoke(t, ctx, 0, "run", write, "--env", profile, "--confirm-write", "--report", "json")
-	var result summary
+	var result report.Run
 	if err := json.Unmarshal([]byte(raw), &result); err != nil || result.Status != "PASSED" || calls.Load() != 1 {
 		t.Fatal(raw)
 	}

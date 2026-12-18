@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -70,3 +71,5 @@ func sensitiveKey(key string) bool {
 
 	return false
 }
+
+func (m *Manifest) CanonicalHash() [32]byte { return sha256.Sum256(m.source) }

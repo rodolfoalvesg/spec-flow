@@ -14,7 +14,7 @@ import (
 var ErrInactive = errors.New("execução ausente ou encerrada")
 
 type Snapshot struct {
-	ID, Seed                             string
+	ID, Seed, Parent                     string
 	ManifestHash, Name, Version, Content string
 	Environment, Plan                    string
 }
@@ -30,8 +30,8 @@ func (s *Store) Start(ctx context.Context, r Snapshot) error {
 			return err
 		}
 
-		_, err = tx.ExecContext(ctx, `INSERT INTO runs(id,manifest_id,environment_snapshot,plan_json,plan_hash,engine_version,seed,status,started_at)
- VALUES(?,?,?,?,?,'m4.1',?,'RUNNING',?)`, r.ID, r.ManifestHash, r.Environment, r.Plan, hash, r.Seed, now)
+		_, err = tx.ExecContext(ctx, `INSERT INTO runs(id,manifest_id,environment_snapshot,plan_json,plan_hash,engine_version,seed,status,started_at,parent_run_id)
+ VALUES(?,?,?,?,?,'m4.2',?,'RUNNING',?,nullif(?,''))`, r.ID, r.ManifestHash, r.Environment, r.Plan, hash, r.Seed, now, r.Parent)
 		if err != nil {
 			return err
 		}

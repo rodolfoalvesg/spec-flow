@@ -19,6 +19,7 @@ const (
 )
 
 type Step struct {
+	HTTPStatus int
 	Duration   time.Duration
 	Origin     *planner.Origin
 	ID         string

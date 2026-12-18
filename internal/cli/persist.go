@@ -24,7 +24,15 @@ func (p *prepared) snapshot() (sqlite.Snapshot, error) {
 		return sqlite.Snapshot{}, err
 	}
 
-	env, err := json.Marshal(map[string]any{"target": preview.Target, "disposable": p.profile.Disposable})
+	env, err := json.Marshal(savedEnvironment{
+		SourceHash:  fmt.Sprintf("%x", p.manifest.CanonicalHash()),
+		Target:      preview.Target,
+		Disposable:  p.profile.Disposable,
+		Loopback:    p.profile.AllowLoopback,
+		Private:     p.profile.AllowPrivate,
+		Reusable:    len(p.profile.Headers) == 0 && len(p.profile.Allowed) == 0 && p.profile.BaseURL == preview.Target,
+		GeneratorID: p.generatorID,
+	})
 	if err != nil {
 		return sqlite.Snapshot{}, err
 	}
@@ -36,6 +44,7 @@ func (p *prepared) snapshot() (sqlite.Snapshot, error) {
 
 	return sqlite.Snapshot{
 		ID:           p.runID,
+		Parent:       p.parent,
 		Seed:         p.seed,
 		ManifestHash: hash,
 		Name:         name,
