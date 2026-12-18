@@ -1,0 +1,17 @@
+version: '1.0'
+name: Acesso ao perfil
+scenarios:
+  - id: anonymous
+    name: Recusar acesso sem credencial
+    request: {method: GET, path: /me}
+    assertions:
+      - {type: status, value: 401}
+  - id: authenticated
+    name: Consultar identidade autenticada
+    request:
+      method: GET
+      path: /me
+      headers: {Authorization: 'Bearer ${env.PILOT_TOKEN}'}
+    assertions:
+      - {type: status, value: 200}
+      - {type: equals, pointer: /role, value: tester}

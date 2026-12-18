@@ -1,6 +1,8 @@
 # FlowSpec
 
 O FlowSpec valida e executa cenários HTTP pela linha de comando ou por uma interface local.
+Veja o [piloto local](docs/08-piloto.md) para testar CRUD, autenticação e pagamentos simulados com dados descartáveis.
+
 
 ## Instalação no Linux amd64 (M6.2)
 
