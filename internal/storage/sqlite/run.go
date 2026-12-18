@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"flowspec/internal/runner"
+	"flowspec/internal/version"
 )
 
 var ErrInactive = errors.New("execução ausente ou encerrada")
@@ -31,8 +32,8 @@ func (s *Store) Start(ctx context.Context, r Snapshot) error {
 		}
 
 		_, err = tx.ExecContext(ctx, `INSERT INTO runs(id,manifest_id,environment_snapshot,plan_json,plan_hash,engine_version,seed,status,started_at,parent_run_id,manifest_snapshot)
- SELECT ?,id,?,?,?,'m6.1',?,'RUNNING',?,nullif(?,''),nullif(?,content)
- FROM manifests WHERE sha256=?`, r.ID, r.Environment, r.Plan, hash, r.Seed, now, r.Parent, r.Content, r.ManifestHash)
+ SELECT ?,id,?,?,?,?,?,'RUNNING',?,nullif(?,''),nullif(?,content)
+ FROM manifests WHERE sha256=?`, r.ID, r.Environment, r.Plan, hash, version.Current, r.Seed, now, r.Parent, r.Content, r.ManifestHash)
 		if err != nil {
 			return err
 		}

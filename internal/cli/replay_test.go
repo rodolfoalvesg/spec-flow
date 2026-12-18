@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"flowspec/internal/report"
+	"flowspec/internal/version"
 )
 
 const createUser = `version: '1.0'
@@ -40,7 +41,7 @@ func readReport(t *testing.T, raw string) report.Run {
 		t.Fatal(err)
 	}
 
-	if r.ID == "" || r.Engine != "m6.1" || r.Schema != "1.0" || r.Status != "PASSED" {
+	if r.ID == "" || r.Engine != version.Current || r.Schema != "1.0" || r.Status != "PASSED" {
 		t.Fatal(raw)
 	}
 

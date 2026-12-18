@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 
+	"flowspec/internal/version"
+
 	"github.com/spf13/cobra"
 )
 
@@ -23,7 +25,7 @@ type options struct {
 }
 
 func Execute(ctx context.Context, args []string, out, stderr io.Writer) int {
-	root := &cobra.Command{Use: "flowspec", Short: "Valida, planeja e executa cenários HTTP", SilenceErrors: true, SilenceUsage: true}
+	root := &cobra.Command{Use: "flowspec", Version: version.Current, Short: "Valida, planeja e executa cenários HTTP", SilenceErrors: true, SilenceUsage: true}
 	root.SetArgs(args)
 	root.SetOut(out)
 	root.SetErr(stderr)
