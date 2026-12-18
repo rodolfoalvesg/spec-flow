@@ -50,7 +50,7 @@ func TestMigrationAndRecovery(t *testing.T) {
 		t.Fatal(info.Mode())
 	}
 
-	for pragma, want := range map[string]string{"journal_mode": "wal", "foreign_keys": "1", "busy_timeout": "5000", "user_version": "2"} {
+	for pragma, want := range map[string]string{"journal_mode": "wal", "foreign_keys": "1", "busy_timeout": "5000", "user_version": "3"} {
 		var got string
 		requireOK(t, s.db.QueryRow("PRAGMA "+pragma).Scan(&got))
 
@@ -201,5 +201,33 @@ func TestEventCursorAfterReopen(t *testing.T) {
 
 	if !last.Complete || len(last.Events) != 4 || last.Events[0].Seq != 129 || last.Events[3].Type != "run.finished" {
 		t.Fatal(last)
+	}
+}
+
+func TestSnapshotByPolicy(t *testing.T) {
+	ctx := t.Context()
+	s := openTest(t, filepath.Join(t.TempDir(), "history.db"))
+
+	first := sample("first")
+	first.Content = `{"field":"original"}`
+	second := sample("second")
+	second.Content = `{"field":"[REDACTED]"}`
+
+	for _, run := range []Snapshot{first, second} {
+		requireOK(t, s.Start(ctx, run))
+		requireOK(t, s.Finish(ctx, run.ID, runner.Passed, ""))
+	}
+
+	for _, run := range []Snapshot{first, second} {
+		source, err := s.ReplaySource(ctx, run.ID)
+		requireOK(t, err)
+
+		if source.Content != run.Content {
+			t.Fatal("snapshot de outra execução")
+		}
+	}
+
+	if _, err := s.db.Exec("UPDATE runs SET manifest_snapshot=NULL"); err == nil {
+		t.Fatal("snapshot alterado")
 	}
 }

@@ -1,26 +1,19 @@
 package variable
 
 import (
+	"flowspec/internal/security"
 	"maps"
-	"net/url"
-	"strings"
 )
 
 func (c *Context) ContainsSecret(value string) bool {
-	for _, secret := range c.secrets {
-		if secret != "" && (strings.Contains(value, secret) || strings.Contains(value, url.PathEscape(secret)) || strings.Contains(value, url.QueryEscape(secret))) {
-			return true
-		}
-	}
-
-	return false
+	return c.known(value)
 }
 
 func (c *Context) PublicValues() map[string]any {
 	result := maps.Clone(c.values)
 
 	for key, value := range result {
-		if c.ContainsSecret(key) || c.sensitive(value) {
+		if security.SensitiveKey(key) || c.ContainsSecret(key) || c.sensitive(value) {
 			delete(result, key)
 		}
 	}
@@ -40,7 +33,7 @@ func (c *Context) sensitive(value any) bool {
 		}
 	case map[string]any:
 		for key, item := range v {
-			if c.ContainsSecret(key) || c.sensitive(item) {
+			if security.SensitiveKey(key) || c.ContainsSecret(key) || c.sensitive(item) {
 				return true
 			}
 		}

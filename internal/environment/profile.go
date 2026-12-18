@@ -9,6 +9,7 @@ import (
 
 	httpexecutor "flowspec/internal/executor/http"
 	"flowspec/internal/manifest"
+	"flowspec/internal/security"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -16,13 +17,14 @@ import (
 var ErrProfile = errors.New("perfil de ambiente inválido")
 
 type Profile struct {
-	Name          string            `yaml:"name"`
-	BaseURL       string            `yaml:"base_url"`
-	Headers       map[string]string `yaml:"headers"`
-	Allowed       []string          `yaml:"allowed_secrets"`
-	Disposable    bool              `yaml:"disposable"`
-	AllowPrivate  bool              `yaml:"allow_private"`
-	AllowLoopback bool              `yaml:"allow_loopback"`
+	RedactPointers []string          `yaml:"redact_pointers"`
+	Name           string            `yaml:"name"`
+	BaseURL        string            `yaml:"base_url"`
+	Headers        map[string]string `yaml:"headers"`
+	Allowed        []string          `yaml:"allowed_secrets"`
+	Disposable     bool              `yaml:"disposable"`
+	AllowPrivate   bool              `yaml:"allow_private"`
+	AllowLoopback  bool              `yaml:"allow_loopback"`
 }
 
 func Load(path string) (Profile, error) {
@@ -52,6 +54,12 @@ func Parse(r io.Reader) (Profile, error) {
 
 	if _, _, err := httpexecutor.ParseTarget(p.BaseURL); err != nil {
 		return Profile{}, ErrProfile
+	}
+
+	for _, path := range p.RedactPointers {
+		if !security.ValidPointer(path) {
+			return Profile{}, ErrProfile
+		}
 	}
 
 	return p, nil

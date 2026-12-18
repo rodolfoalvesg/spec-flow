@@ -49,6 +49,7 @@ func request(t *testing.T, h http.Handler, path string, input any, want int) map
 	}
 
 	req := httptest.NewRequest(method, "http://"+host+"/api/v1/"+path, strings.NewReader(string(data)))
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "http://"+host)
 	req.Header.Set("X-FlowSpec-Token", "session")
 	w := httptest.NewRecorder()

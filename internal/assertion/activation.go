@@ -6,6 +6,7 @@ import (
 
 	"flowspec/internal/engine"
 	"flowspec/internal/manifest"
+	"flowspec/internal/security"
 	"flowspec/internal/variable"
 
 	"github.com/google/cel-go/common/types"
@@ -59,12 +60,7 @@ func activation(s manifest.Scenario, obs engine.Observation, vars *variable.Cont
 }
 
 func publicHeader(key string, vars *variable.Context) bool {
-	switch strings.ToLower(key) {
-	case "authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key":
-		return false
-	}
-
-	return !vars.ContainsSecret(key)
+	return !security.SensitiveKey(key) && !vars.ContainsSecret(key)
 }
 
 func convert(value any, vars *variable.Context) any {
@@ -87,7 +83,7 @@ func convert(value any, vars *variable.Context) any {
 		result := make(map[string]any, len(v))
 
 		for key, item := range v {
-			if !vars.ContainsSecret(key) {
+			if !security.SensitiveKey(key) && !vars.ContainsSecret(key) {
 				result[key] = convert(item, vars)
 			}
 		}

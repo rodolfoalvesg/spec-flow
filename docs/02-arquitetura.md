@@ -99,3 +99,9 @@ O catálogo da sessão guarda até 32 manifestos recentes e 32 perfis. Cada impo
 O SQLite é a fonte de eventos ordenados por execução. O servidor assina notificações de commit antes de ler cada lote para evitar perder eventos entre a leitura e a espera. Uma consulta por segundo também detecta commits da CLI, que roda em outro processo. O cliente usa a API Fetch para enviar o token no cabeçalho e retomar com o último ID recebido. Os eventos contêm identificadores, estados, duração e status HTTP. O relatório consolidado fornece os detalhes das assertions.
 
 A requisição de início e a transmissão SSE têm ciclos de vida independentes da execução. O servidor guarda o cancelamento do contexto associado ao ID ativo. Somente essa instância pode interromper a execução. O motor mantém a limpeza em contexto separado.
+
+## ADR 013 — Proteção de snapshots por execução no M6.1
+
+Dois perfis podem aplicar regras diferentes ao mesmo manifesto. O perfil aceita uma lista opcional de caminhos JSON Pointer em `redact_pointers`. A aplicação oculta os campos indicados ao gerar a cópia para o histórico. A consulta do manifesto na API combina as regras dos perfis carregados na sessão.
+
+A migração 3 preserva o conteúdo existente em `manifests`. Quando a cópia protegida difere da primeira versão armazenada para o mesmo hash, o SQLite grava essa cópia em `runs.manifest_snapshot`. O replay prefere a versão da execução e usa a cópia compartilhada quando a coluna está vazia. A migração preserva os registros históricos sem aplicar novas regras retroativamente.

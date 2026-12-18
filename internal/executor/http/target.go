@@ -38,24 +38,12 @@ func resolveTarget(ctx context.Context, env Environment, dns resolver) (string, 
 	}
 
 	for _, ip := range ips {
-		if !env.allows(ip.Unmap()) {
+		if !env.allows(ip) {
 			return "", ErrTarget
 		}
 	}
 
 	return net.JoinHostPort(ips[0].Unmap().String(), port), nil
-}
-
-func (env Environment) allows(ip netip.Addr) bool {
-	if ip.Zone() != "" || ip.String() == "100.100.100.200" || ip.String() == "168.63.129.16" || ip.String() == "fd00:ec2::254" {
-		return false
-	}
-
-	if ip.IsLoopback() {
-		return env.AllowLoopback
-	}
-
-	return ip.IsGlobalUnicast() && (!ip.IsPrivate() || env.AllowPrivate)
 }
 
 func pinnedDial(address string) func(context.Context, string, string) (net.Conn, error) {
@@ -67,7 +55,7 @@ func pinnedDial(address string) func(context.Context, string, string) (net.Conn,
 
 func ParseTarget(raw string) (*url.URL, string, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") || strings.HasSuffix(u.Host, ":") {
+	if err != nil || u.Hostname() == "" || strings.Contains(u.Hostname(), "%") || u.User != nil || strings.ContainsAny(raw, "?#") || strings.HasSuffix(u.Host, ":") {
 		return nil, "", ErrTarget
 	}
 

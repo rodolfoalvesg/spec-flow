@@ -170,3 +170,17 @@ A API mantém a autenticação pelo cabeçalho `X-FlowSpec-Token` nos dois endpo
 
 - `GET /api/v1/runs/{id}/events` transmite `text/event-stream`. A interface envia `Last-Event-ID` na reconexão e recebe apenas os eventos posteriores. O servidor envia um comentário de manutenção a cada 15 segundos e retorna HTTP 204 quando o cursor já está no fim de uma execução encerrada.
 - `POST /api/v1/runs/{id}/cancel` exige a mesma origem do servidor. HTTP 202 confirma a solicitação. Consulte `run.finished` para conhecer o resultado final.
+
+## Segurança e histórico (M6.1)
+
+O FlowSpec oculta credenciais conhecidas, campos sensíveis e parâmetros de consulta na cópia do manifesto salva no histórico. Para ocultar outros dados, adicione `redact_pointers` ao perfil de ambiente. Cada caminho usa JSON Pointer a partir da raiz do manifesto, com índices a partir de zero.
+
+```yaml
+redact_pointers:
+  - /variables/customer_email
+  - /scenarios/0/request/body/customer/email
+```
+
+A requisição continua usando os valores originais. A configuração vale para novas execuções e preserva os registros anteriores. Se o replay precisar de um valor ocultado, forneça o manifesto original.
+
+O limite de 500 etapas inclui a limpeza. O executor limita os cabeçalhos a 64 KiB, a expansão de variáveis a 1 MiB por orçamento de substituições e as capturas acumuladas a 8 MiB. A API local exige `Content-Type: application/json` nas rotas que recebem JSON e rejeita requisições de escrita sem a origem da interface.

@@ -85,3 +85,33 @@ func TestHistoryDuringExecution(t *testing.T) {
 		t.Fatal(interrupted)
 	}
 }
+
+func TestCustomRedactionInHistory(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	ctx := t.Context()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-API-Key", "private-value")
+	}))
+	defer server.Close()
+
+	profile := file(t, "name: Test\nallow_loopback: true\nbase_url: "+server.URL+"\nredact_pointers: ['/variables/customer']")
+	raw := strings.Replace(sample, "type: status, value: 200", "type: header_equals, header: X-API-Key, value: private-value", 1)
+	raw += "variables: {customer: private-customer}\n"
+
+	result := readReport(t, invoke(t, ctx, 0, "run", file(t, raw), "--env", profile, "--report", "json"))
+	store, err := app.OpenHistory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer store.Close()
+
+	source, err := store.ReplaySource(ctx, result.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.Contains(source.Content, "private-") || strings.Count(source.Content, "[REDACTED]") != 2 {
+		t.Fatal("snapshot contém campo sensível")
+	}
+}

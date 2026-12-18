@@ -39,14 +39,8 @@ func (e *Executor) request(ctx context.Context, in engine.ResolvedRequest) (*htt
 
 	req.Header.Set("Accept-Encoding", "gzip")
 
-	for _, headers := range []map[string]string{e.headers, in.Headers} {
-		for name, value := range headers {
-			if strings.EqualFold(name, "Host") {
-				return nil, ErrRequest
-			}
-
-			req.Header.Set(name, value)
-		}
+	if err := applyHeaders(req.Header, e.headers, in.Headers); err != nil {
+		return nil, err
 	}
 
 	return req, nil
