@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,7 +17,9 @@ import (
 	"flowspec/internal/variable"
 )
 
-func TestUsersCRUD(t *testing.T) {
+func usersFixture(t *testing.T) (*manifest.Manifest, *variable.Context, engine.Executor) {
+	t.Helper()
+
 	f, err := os.Open("../../examples/users.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -37,12 +38,18 @@ func TestUsersCRUD(t *testing.T) {
 	}
 
 	server := httptest.NewServer(userAPI())
-	defer server.Close()
+	t.Cleanup(server.Close)
 
 	executor, err := httpexecutor.New(t.Context(), httpexecutor.Environment{BaseURL: server.URL, AllowLoopback: true})
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	return m, vars, executor
+}
+
+func TestUsersCRUD(t *testing.T) {
+	m, vars, executor := usersFixture(t)
 
 	result, err := runner.Run(t.Context(), m, vars, executor)
 	if err != nil {

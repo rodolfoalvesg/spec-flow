@@ -1,6 +1,9 @@
 package runner
 
-import "flowspec/internal/assertion"
+import (
+	"flowspec/internal/assertion"
+	"flowspec/internal/planner"
+)
 
 type Status string
 
@@ -14,6 +17,7 @@ const (
 )
 
 type Step struct {
+	Origin     *planner.Origin
 	ID         string
 	Status     Status
 	Reason     string

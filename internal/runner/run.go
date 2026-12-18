@@ -13,6 +13,8 @@ import (
 )
 
 type execution struct {
+	origins   map[string]planner.Origin
+	isolated  ExecuteIsolated
 	executor  engine.Executor
 	vars      *variable.Context
 	evaluator *assertion.Evaluator
@@ -24,12 +26,18 @@ func Run(ctx context.Context, m *manifest.Manifest, vars *variable.Context, exec
 		return Result{Status: Error}, err
 	}
 
+	run := execution{executor: executor, vars: vars}
+
+	return run.start(ctx, m, plan)
+}
+
+func (run execution) start(ctx context.Context, m *manifest.Manifest, plan []manifest.Scenario) (Result, error) {
 	evaluator, err := assertion.Compile(m)
 	if err != nil {
 		return Result{Status: Error}, err
 	}
 
-	run := execution{executor: executor, vars: vars, evaluator: evaluator}
+	run.evaluator = evaluator
 	result := Result{Scenarios: run.scenarios(ctx, plan)}
 
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
@@ -50,7 +58,17 @@ func (run execution) scenarios(ctx context.Context, plan []manifest.Scenario) []
 	statuses := map[string]Status{}
 
 	for _, s := range plan {
-		step := run.schedule(ctx, s, statuses)
+		current := run
+		origin, generated := run.origins[s.ID]
+		if generated {
+			current.executor = isolatedCase{id: s.ID, rule: origin.Mutation, execute: run.isolated}
+		}
+
+		step := current.schedule(ctx, s, statuses)
+		if generated {
+			step.Origin = &origin
+		}
+
 		statuses[s.ID] = step.Status
 		steps = append(steps, step)
 	}
