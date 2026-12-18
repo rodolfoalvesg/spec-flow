@@ -22,6 +22,7 @@ func (c *Context) Capture(rules map[string]string, body []byte) error {
 		return err
 	}
 
+	remaining := c.captureBudget
 	pending := make(map[string]any, len(rules))
 
 	for name, pointer := range rules {
@@ -34,9 +35,14 @@ func (c *Context) Capture(rules map[string]string, body []byte) error {
 			return err
 		}
 
+		if err := remaining.charge(value); err != nil {
+			return err
+		}
+
 		pending[name] = value
 	}
 
+	c.captureBudget = remaining
 	maps.Copy(c.values, pending)
 
 	return nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	httpexecutor "flowspec/internal/executor/http"
@@ -12,7 +13,7 @@ import (
 )
 
 func (p *Prepared) snapshot() (sqlite.Snapshot, error) {
-	content, err := p.manifest.Snapshot(p.vars.ContainsSecret)
+	content, err := p.manifest.Snapshot(p.vars.ContainsSecret, p.Profile.RedactPointers...)
 	if err != nil {
 		return sqlite.Snapshot{}, err
 	}
@@ -38,7 +39,7 @@ func (p *Prepared) snapshot() (sqlite.Snapshot, error) {
 	}
 
 	name := p.manifest.Name
-	if p.vars.ContainsSecret(name) {
+	if p.vars.ContainsSecret(name) || slices.Contains(p.Profile.RedactPointers, "/name") {
 		name = "[REDACTED]"
 	}
 

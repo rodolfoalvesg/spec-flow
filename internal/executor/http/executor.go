@@ -38,9 +38,10 @@ func New(ctx context.Context, env Environment) (*Executor, error) {
 		base:    strings.TrimRight(env.BaseURL, "/"),
 		headers: maps.Clone(env.Headers),
 		transport: &http.Transport{
-			DialContext:        pinnedDial(address),
-			DisableKeepAlives:  true,
-			DisableCompression: true,
+			DialContext:            pinnedDial(address),
+			DisableKeepAlives:      true,
+			DisableCompression:     true,
+			MaxResponseHeaderBytes: maxHeaders,
 		},
 	}, nil
 }

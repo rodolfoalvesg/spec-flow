@@ -34,10 +34,11 @@ type api struct {
 	profiles  map[string]environment.Profile
 	plans     map[string]plan
 	workers   sync.WaitGroup
+	slots     chan struct{}
 }
 
 func newAPI(ctx context.Context, store *sqlite.Store) *api {
-	return &api{ctx: ctx, store: store,
+	return &api{ctx: ctx, store: store, slots: make(chan struct{}, 10),
 		manifests: map[string]*manifest.Manifest{},
 		profiles:  map[string]environment.Profile{},
 		plans:     map[string]plan{},
@@ -48,10 +49,10 @@ func (a *api) handler(host, token string) http.Handler {
 	e := echo.New()
 	e.HideBanner = true
 	e.HTTPErrorHandler = handleError
-	e.Use(guard(host, token))
+	e.Use(guard(host, token), a.limitWork)
 
 	g := e.Group("/api/v1")
-	g.GET("/health", func(c echo.Context) error { return c.JSON(200, echo.Map{"version": "m5.2", "status": "ok"}) })
+	g.GET("/health", func(c echo.Context) error { return c.JSON(200, echo.Map{"version": "m6.1", "status": "ok"}) })
 	g.POST("/manifests", a.importManifest)
 	g.GET("/manifests/:id", a.manifest)
 	g.GET("/environments", a.environments)

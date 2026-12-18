@@ -9,6 +9,8 @@ import (
 	"flowspec/internal/app"
 	"flowspec/internal/environment"
 	"flowspec/internal/manifest"
+	"flowspec/internal/security"
+	"maps"
 
 	"github.com/labstack/echo/v4"
 )
@@ -61,13 +63,27 @@ func (a *api) importManifest(c echo.Context) error {
 func (a *api) manifest(c echo.Context) error {
 	a.mu.Lock()
 	m := a.manifests[c.Param("id")]
+	profiles := maps.Clone(a.profiles)
 	a.mu.Unlock()
 
 	if m == nil {
 		return echo.ErrNotFound
 	}
 
-	data, err := m.Snapshot(func(string) bool { return false })
+	secrets := map[string]string{}
+	var pointers []string
+
+	for _, profile := range profiles {
+		allowed, err := profile.Secrets()
+		if err != nil {
+			return err
+		}
+
+		maps.Copy(secrets, allowed)
+		pointers = append(pointers, profile.RedactPointers...)
+	}
+
+	data, err := m.Snapshot(security.Matcher(secrets), pointers...)
 	if err != nil {
 		return err
 	}

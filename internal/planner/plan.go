@@ -8,6 +8,10 @@ import (
 )
 
 func Build(m *manifest.Manifest, vars *variable.Context) ([]manifest.Scenario, error) {
+	if len(m.Scenarios)+len(m.Cleanup) > maxScenarios {
+		return nil, ErrLimit
+	}
+
 	sorted, ancestors, err := order(m.Scenarios)
 	if err != nil {
 		return nil, err

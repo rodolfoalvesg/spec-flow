@@ -3,17 +3,21 @@ package variable
 import (
 	"fmt"
 	"maps"
+
+	"flowspec/internal/security"
 )
 
 type Context struct {
-	values  map[string]any
-	secrets map[string]string
+	captureBudget budget
+	known         func(string) bool
+	values        map[string]any
+	secrets       map[string]string
 }
 
 // New receives only secrets authorized by the environment profile.
 func New(vars map[string]any, secrets map[string]string, seed, runID string) (*Context, error) {
-	c := &Context{values: map[string]any{}, secrets: maps.Clone(secrets)}
-	d := declarations{Context: c, raw: vars, seed: seed, runID: runID, visiting: map[string]bool{}}
+	c := &Context{captureBudget: maxCaptures, values: map[string]any{}, secrets: maps.Clone(secrets), known: security.Matcher(secrets)}
+	d := declarations{remaining: maxExpansion, Context: c, raw: vars, seed: seed, runID: runID, visiting: map[string]bool{}}
 
 	for name := range vars {
 		if _, err := d.resolve(name); err != nil {
@@ -26,6 +30,8 @@ func New(vars map[string]any, secrets map[string]string, seed, runID string) (*C
 
 type declarations struct {
 	*Context
+	remaining   budget
+	depth       int
 	seed, runID string
 	raw         map[string]any
 	visiting    map[string]bool
@@ -45,8 +51,13 @@ func (d *declarations) resolve(name string) (any, error) {
 		return nil, ErrTemplate
 	}
 
+	if d.depth >= maxReferences {
+		return nil, ErrLimit
+	}
+
+	d.depth++
 	d.visiting[name] = true
-	value, err := transform(raw, func(ns, key string) (any, error) {
+	value, err := transform(raw, d.remaining.bound(func(ns, key string) (any, error) {
 		switch ns {
 		case "vars":
 			return d.resolve(key)
@@ -55,11 +66,12 @@ func (d *declarations) resolve(name string) (any, error) {
 		default:
 			return d.lookup(ns, key)
 		}
-	})
+	}))
 	if err != nil {
 		return nil, err
 	}
 
+	d.depth--
 	d.visiting[name] = false
 	d.values[name] = value
 

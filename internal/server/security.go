@@ -5,10 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
-
-	"flowspec/web"
 
 	"github.com/labstack/echo/v4"
 )
@@ -23,13 +22,15 @@ func guard(host, token string) echo.MiddlewareFunc {
 			headers.Set("X-Content-Type-Options", "nosniff")
 			headers.Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 
-			origin := r.Header.Get("Origin")
-			if r.Host != host || (origin != "" || r.Method != "GET") && origin != "http://"+host {
+			headers.Set("Cross-Origin-Resource-Policy", "same-origin")
+			headers.Set("X-Frame-Options", "DENY")
+
+			if !sameOrigin(r, host) {
 				return echo.ErrForbidden
 			}
 
 			if strings.HasPrefix(c.Path(), "/api/") {
-				if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-FlowSpec-Token")), []byte(token)) != 1 {
+				if token == "" || len(r.Header.Values("X-FlowSpec-Token")) != 1 || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-FlowSpec-Token")), []byte(token)) != 1 {
 					return echo.ErrUnauthorized
 				}
 
@@ -41,7 +42,25 @@ func guard(host, token string) echo.MiddlewareFunc {
 	}
 }
 
+func sameOrigin(r *http.Request, host string) bool {
+	if r.Host != host || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		return false
+	}
+
+	origins := r.Header.Values("Origin")
+	if len(origins) == 0 {
+		return r.Method == http.MethodGet
+	}
+
+	return len(origins) == 1 && origins[0] == "http://"+host
+}
+
 func decode(c echo.Context, input any) error {
+	media, _, err := mime.ParseMediaType(c.Request().Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		return echo.ErrUnsupportedMediaType
+	}
+
 	d := json.NewDecoder(c.Request().Body)
 	d.DisallowUnknownFields()
 
@@ -54,7 +73,12 @@ func decode(c echo.Context, input any) error {
 		return echo.NewHTTPError(422, "JSON inválido")
 	}
 
-	if d.Decode(new(any)) != io.EOF {
+	if err := d.Decode(new(any)); err != io.EOF {
+		var limit *http.MaxBytesError
+		if errors.As(err, &limit) {
+			return echo.ErrStatusRequestEntityTooLarge
+		}
+
 		return echo.NewHTTPError(422, "esperado um documento JSON")
 	}
 
@@ -81,22 +105,18 @@ func handleError(err error, c echo.Context) {
 	_ = c.JSON(status, echo.Map{"type": "about:blank", "status": status, "title": http.StatusText(status), "detail": detail, "code": status})
 }
 
-func assets(e *echo.Echo) {
-	for path, file := range map[string]string{"/": "index.html", "/app.js": "dist/app.js", "/app.css": "dist/app.css"} {
-		e.GET(path, func(c echo.Context) error {
-			data, err := web.Assets.ReadFile(file)
-			if err != nil {
-				return err
-			}
-
-			switch path {
-			case "/":
-				return c.HTMLBlob(200, data)
-			case "/app.js":
-				return c.Blob(200, "application/javascript", data)
+func (a *api) limitWork(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		switch c.Path() {
+		case "/api/v1/manifests", "/api/v1/environments", "/api/v1/plans", "/api/v1/runs/:id/events":
+			select {
+			case a.slots <- struct{}{}:
+				defer func() { <-a.slots }()
 			default:
-				return c.Blob(200, "text/css", data)
+				return echo.ErrTooManyRequests
 			}
-		})
+		}
+
+		return next(c)
 	}
 }

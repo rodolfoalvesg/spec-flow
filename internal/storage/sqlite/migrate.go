@@ -33,8 +33,14 @@ CREATE TRIGGER event_immutable BEFORE UPDATE ON events
 BEGIN SELECT RAISE(ABORT,'immutable event'); END;
 `
 
+const perRunSnapshot = `
+ALTER TABLE runs ADD COLUMN manifest_snapshot TEXT;
+CREATE TRIGGER run_manifest_immutable BEFORE UPDATE OF manifest_snapshot ON runs
+BEGIN SELECT RAISE(ABORT,'immutable manifest snapshot'); END;
+`
+
 func (s *Store) migrate(ctx context.Context) error {
-	migrations := []string{schemas.Storage, immutable}
+	migrations := []string{schemas.Storage, immutable, perRunSnapshot}
 
 	return s.write(ctx, func(tx *sql.Tx) error {
 		var version int

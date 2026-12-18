@@ -59,12 +59,19 @@ func (c *Context) Validate(s manifest.Scenario, available map[string]bool) error
 }
 
 func resolveScenario(s manifest.Scenario, get lookup) (manifest.Scenario, error) {
+	remaining := budget(maxExpansion)
+	get = remaining.bound(get)
+
 	target, err := render(s.Request.Path, path, get)
 	if err != nil {
 		return manifest.Scenario{}, err
 	}
 
 	s.Request.Path = target.(string)
+	if len(s.Request.Path) > maxExpansion {
+		return manifest.Scenario{}, ErrLimit
+	}
+
 	headers := make(map[string]string, len(s.Request.Headers))
 
 	for name, raw := range s.Request.Headers {
@@ -80,6 +87,10 @@ func resolveScenario(s manifest.Scenario, get lookup) (manifest.Scenario, error)
 	s.Request.Body, err = resolveJSON(s.Request.Body, get)
 	if err != nil {
 		return manifest.Scenario{}, err
+	}
+
+	if len(s.Request.Body) > maxExpansion {
+		return manifest.Scenario{}, ErrLimit
 	}
 
 	s.Assertions = slices.Clone(s.Assertions)
