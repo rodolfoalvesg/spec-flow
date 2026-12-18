@@ -1,0 +1,60 @@
+version: '1.0'
+name: Pagamentos simulados
+variables:
+  key: '${gen.uuid}'
+scenarios:
+  - id: invalid
+    name: Rejeitar valor zero
+    request:
+      method: POST
+      path: /payments
+      headers: {Idempotency-Key: '${vars.key}'}
+      body: {cents: 0}
+    assertions:
+      - {type: status, value: 422}
+  - id: charge
+    name: Registrar pagamento em centavos
+    depends_on: [invalid]
+    request:
+      method: POST
+      path: /payments
+      headers: {Idempotency-Key: '${vars.key}'}
+      body: {cents: 1500}
+    assertions:
+      - {type: status, value: 201}
+      - {type: exists, pointer: /id}
+    capture: {payment_id: /id}
+  - id: retry
+    name: Repetir sem gerar outro pagamento
+    depends_on: [charge]
+    request:
+      method: POST
+      path: /payments
+      headers: {Idempotency-Key: '${vars.key}'}
+      body: {cents: 1500}
+    assertions:
+      - {type: status, value: 200}
+      - {type: equals, pointer: /id, value: '${vars.payment_id}'}
+  - id: conflict
+    name: Rejeitar reutilização da chave com outro valor
+    depends_on: [retry]
+    request:
+      method: POST
+      path: /payments
+      headers: {Idempotency-Key: '${vars.key}'}
+      body: {cents: 2500}
+    assertions:
+      - {type: status, value: 409}
+  - id: verify
+    name: Conferir valor original
+    depends_on: [conflict]
+    request: {method: GET, path: '/payments/${vars.payment_id}'}
+    assertions:
+      - {type: status, value: 200}
+      - {type: equals, pointer: /cents, value: 1500}
+cleanup:
+  - id: remove
+    name: Remover pagamento de teste
+    request: {method: DELETE, path: '/payments/${vars.payment_id}'}
+    assertions:
+      - {type: status, value: 204}

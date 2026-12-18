@@ -1,0 +1,5 @@
+name: Piloto
+base_url: http://127.0.0.1:8080
+allow_loopback: true
+disposable: true
+allowed_secrets: [PILOT_TOKEN]
