@@ -75,3 +75,7 @@ Build frontend → copiar dist para diretório embed → go build. Fixar versõe
 O pacote `internal/manifest` usa go.yaml.in/yaml/v3 para inspecionar a árvore antes de construir mapas. O validador santhosh-tekuri/jsonschema/v6 compila uma vez o schema incorporado ao binário. O padrão de path usa sintaxe compatível com Go e rejeita fragmentos e URLs iniciadas por duas barras.
 
 O parser lê até 1 MiB mais um byte para detectar excesso. Por precaução, limita a profundidade a 128 níveis e aceita números na sintaxe JSON com até quatro dígitos no expoente. Use aspas para datas e outros escalares que devem permanecer strings. IDs de requisitos, cenários e limpeza compartilham um espaço de nomes. A validação das referências, do grafo e dos templates fica no compilador.
+
+## ADR provisório — Expansão no M3.1
+
+O plano de expansão mantém a regra separada do corpo para evitar armazenar valores resolvidos de segredos. A validação ocorre antes da execução. O identificador gerado combina um hash do ID base e o índice da regra (a partir de zero). O limite de 500 inclui casos gerados e cleanup. O executor isolado recebe o ID do caso e a requisição alterada. O adaptador do ambiente é responsável pelo provisionamento e descarte da fixture, inclusive se a API aceitar uma entrada inválida. A ausência desse adaptador impede a execução expandida.

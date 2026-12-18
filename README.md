@@ -44,3 +44,15 @@ O teste a seguir executa o CRUD de usuários em um servidor local, incluindo o c
 ```sh
 go test -v ./internal/engine -run TestUsersCRUD
 ```
+
+## Expansão de cenários (M3.1)
+
+`runner.Run` mantém o fluxo original. Para visualizar os casos adicionais sem enviar requisições, use `planner.Expand`. O plano mantém os templates e registra as mutações em `Origins`. O corpo é alterado após a resolução das variáveis. Cada caso roda antes do cenário base, avalia apenas o `expected_status` declarado e não publica capturas.
+
+No [exemplo de usuários](examples/users.yaml), a regra `required` remove o nome e `min_length` com limite 3 envia dois caracteres. Ambas esperam HTTP 400. As demais regras testam um caractere acima de `max_length`, um inteiro abaixo de `minimum` ou um acima de `maximum`.
+
+Para executar, use `runner.RunExpanded` com `Enabled` e `Disposable` ativos. A função `ExecuteIsolated` fornecida pelo chamador deve criar e descartar uma fixture independente por caso. O teste abaixo usa um servidor local por caso e verifica que um cadastro aceito indevidamente não afeta o CRUD original.
+
+```sh
+go test -v ./internal/engine -run TestUsersExpansion
+```

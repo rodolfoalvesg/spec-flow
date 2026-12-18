@@ -8,6 +8,8 @@ import (
 	"flowspec/internal/manifest"
 )
 
+const maxScenarios = 500
+
 var (
 	ErrCycle      = errors.New("dependências cíclicas")
 	ErrDependency = errors.New("dependência inválida")
@@ -22,7 +24,7 @@ type graph struct {
 
 func buildGraph(scenarios []manifest.Scenario) (*graph, error) {
 	n := len(scenarios)
-	if n > 500 {
+	if n > maxScenarios {
 		return nil, ErrLimit
 	}
 
