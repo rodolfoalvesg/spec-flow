@@ -1,5 +1,4 @@
 import React from "react"
-import { download } from "./api"
 
 export function Review({ preview, confirmed, confirm, start, busy }) {
   if (!preview)
@@ -93,46 +92,6 @@ export function Review({ preview, confirmed, confirm, start, busy }) {
       >
         ▶ Executar plano
       </button>
-    </>
-  )
-}
-
-export function Result({ run, error }) {
-  return (
-    <>
-      <div className="target">
-        <strong className={run.status}>{run.status}</strong> · {run.run_id}
-      </div>
-      {run.status === "RUNNING" ? (
-        <p role="status">Execução em andamento…</p>
-      ) : (
-        <>
-          <ol>
-            {[...run.scenarios, ...run.cleanup].map((s) => (
-              <li key={s.id}>
-                <strong>{s.id}</strong>
-                <small>
-                  {s.http_status ? "HTTP " + s.http_status + " · " : ""}
-                  {s.duration_ms} ms
-                </small>
-                <b className={s.status}>{s.status}</b>
-              </li>
-            ))}
-          </ol>
-          <div className="row">
-            {["json", "junit"].map((f) => (
-              <button
-                key={f}
-                onClick={() =>
-                  download(run.run_id, f).catch((e) => error(e.message))
-                }
-              >
-                ↓ {f === "json" ? "JSON" : "JUnit"}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
     </>
   )
 }

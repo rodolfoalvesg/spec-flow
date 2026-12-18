@@ -12,6 +12,15 @@ import (
 var ErrRunning = errors.New("execução ainda em andamento")
 
 func (s *Store) Report(ctx context.Context, id string) (report.Run, error) {
+	r, err := s.Progress(ctx, id)
+	if err == nil && (r.Status == "RUNNING" || r.Status == "PENDING") {
+		return r, ErrRunning
+	}
+
+	return r, err
+}
+
+func (s *Store) Progress(ctx context.Context, id string) (report.Run, error) {
 	var r report.Run
 	var plan string
 
@@ -21,10 +30,6 @@ func (s *Store) Report(ctx context.Context, id string) (report.Run, error) {
 		&r.ID, &r.Parent, &r.Status, &r.Code, &r.Engine, &r.Schema, &r.Started, &r.Finished, &r.ManifestHash, &r.PlanHash, &plan)
 	if err != nil {
 		return r, err
-	}
-
-	if r.Status == "RUNNING" || r.Status == "PENDING" {
-		return r, ErrRunning
 	}
 
 	var stored struct{ Plan struct{ Steps []report.Node } }
@@ -47,7 +52,7 @@ func (s *Store) Report(ctx context.Context, id string) (report.Run, error) {
 func (s *Store) steps(ctx context.Context, id string) (map[string]*report.Step, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT s.scenario_id,s.status,coalesce(s.duration_ms,0),
  coalesce(json_extract(s.evidence_json,'$.http_status'),0),a.ordinal,coalesce(a.status,''),
- coalesce(json_extract(a.detail_json,'$.type'),'')
+ coalesce(json_extract(a.detail_json,'$.type'),''),coalesce(json_extract(a.detail_json,'$.expected'),''),coalesce(json_extract(a.detail_json,'$.observed'),'')
  FROM scenario_results s LEFT JOIN assertion_results a USING(run_id,scenario_id)
  WHERE s.run_id=? ORDER BY s.scenario_id,a.ordinal`, id)
 	if err != nil {
@@ -62,7 +67,7 @@ func (s *Store) steps(ctx context.Context, id string) (map[string]*report.Step, 
 		var a report.Assertion
 		var ordinal sql.NullInt64
 
-		if err := rows.Scan(&step.ID, &step.Status, &step.Duration, &step.HTTP, &ordinal, &a.Status, &a.Type); err != nil {
+		if err := rows.Scan(&step.ID, &step.Status, &step.Duration, &step.HTTP, &ordinal, &a.Status, &a.Type, &a.Expected, &a.Observed); err != nil {
 			return nil, err
 		}
 

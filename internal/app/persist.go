@@ -83,9 +83,11 @@ func (p *Prepared) Finish(ctx context.Context, store *sqlite.Store) (runner.Resu
 		return runner.Result{Status: status}, err
 	}
 
-	result, runErr := runner.RunRecorded(ctx, p.manifest, p.vars, executor, func(ctx context.Context, step runner.Step, cleanup bool) error {
+	record := func(ctx context.Context, step runner.Step, cleanup bool) error {
 		return store.Record(ctx, p.RunID, step, cleanup)
-	})
+	}
+
+	result, runErr := runner.RunObserved(ctx, p.manifest, p.vars, executor, record, record)
 
 	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()

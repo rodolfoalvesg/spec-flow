@@ -10,6 +10,7 @@ import (
 type Status string
 
 const (
+	Running   Status = "RUNNING"
 	Passed    Status = "PASSED"
 	Failed    Status = "FAILED"
 	Error     Status = "ERROR"

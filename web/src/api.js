@@ -4,12 +4,16 @@ if (fragment) {
   history.replaceState(null, "", location.pathname)
 }
 
+export const auth = () => ({
+  "X-FlowSpec-Token": sessionStorage.getItem("flowspec") || "",
+})
+
 export async function api(path, body) {
   const response = await fetch("/api/v1/" + path, {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
-      "X-FlowSpec-Token": sessionStorage.getItem("flowspec") || "",
+      ...auth(),
     },
     body: JSON.stringify(body),
   })

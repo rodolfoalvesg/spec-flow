@@ -142,7 +142,7 @@ Abra o link completo impresso no terminal. Ele contém a chave da sessão no fra
 1. Selecione o ambiente. Sem `--env`, edite o perfil sugerido ou importe um YAML em **+ Ambiente**. Perfis com `allowed_secrets` precisam ser autorizados pelo terminal com `--env`.
 2. Cole um manifesto ou importe `examples/users.yaml`. Use **Gerar plano** para validar sem chamar a API alvo.
 3. Confira destino, métodos, dependências e limpeza. A prévia de expansão é informativa. Edite o manifesto ou troque de ambiente para descartar o plano.
-4. Com uma API de teste disponível no endereço selecionado, confirme as escritas quando necessário e use **Executar plano**. A interface consulta o estado até o término e permite baixar JSON e JUnit.
+4. Com uma API de teste disponível no endereço selecionado, confirme as escritas quando necessário e use **Executar plano**. A interface acompanha os eventos até o término e permite baixar JSON e JUnit.
 
 Perfis importados e planos ficam em memória durante a sessão. Os planos expiram em 15 minutos e são consumidos uma vez. A CLI e a interface usam o mesmo histórico SQLite e o mesmo bloqueio de execução.
 
@@ -159,3 +159,14 @@ go build -o /tmp/flowspec ./cmd/flowspec
 ```
 
 O código em `web/dist` acompanha o repositório para permitir o build Go sem Node.js. A interface não depende de CDN.
+
+## Progresso e cancelamento (M5.2)
+
+Durante uma execução, a interface acompanha os eventos em tempo real. A barra conta todas as etapas concluídas, incluindo a limpeza. Os contadores se referem aos cenários principais. Abra cada item para consultar método, dependências, duração, status HTTP e assertions. As comparações de conteúdo exibem o resultado da comparação sem revelar o valor do campo. Dados anteriores ao M5.2 podem não ter detalhes de expectativa.
+
+**Cancelar execução** interrompe a requisição atual, cancela os cenários pendentes e mantém a tentativa de limpeza com prazo próprio de 30 segundos. Uma falha na limpeza pode levar o resultado final a `ERROR`. Fechar a aba não cancela a execução. Para acompanhar novamente, abra o registro no histórico. O botão de cancelamento está disponível apenas para execuções iniciadas pelo servidor atual. Para uma execução iniciada pela CLI, use Ctrl+C no terminal de origem.
+
+A API mantém a autenticação pelo cabeçalho `X-FlowSpec-Token` nos dois endpoints.
+
+- `GET /api/v1/runs/{id}/events` transmite `text/event-stream`. A interface envia `Last-Event-ID` na reconexão e recebe apenas os eventos posteriores. O servidor envia um comentário de manutenção a cada 15 segundos e retorna HTTP 204 quando o cursor já está no fim de uma execução encerrada.
+- `POST /api/v1/runs/{id}/cancel` exige a mesma origem do servidor. HTTP 202 confirma a solicitação. Consulte `run.finished` para conhecer o resultado final.

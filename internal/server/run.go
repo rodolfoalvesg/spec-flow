@@ -37,13 +37,23 @@ func (a *api) start(c echo.Context) error {
 		return err
 	}
 
+	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Minute)
+	a.mu.Lock()
+	a.active = activeRun{id: p.RunID, cancel: cancel}
+	a.mu.Unlock()
+
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
 		defer release()
 
-		ctx, cancel := context.WithTimeout(a.ctx, 10*time.Minute)
-		defer cancel()
+		defer func() {
+			cancel()
+
+			a.mu.Lock()
+			a.active = activeRun{}
+			a.mu.Unlock()
+		}()
 
 		if _, err := p.Finish(ctx, a.store); err != nil {
 			repair, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)

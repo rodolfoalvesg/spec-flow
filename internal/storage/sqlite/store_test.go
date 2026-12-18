@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -171,5 +172,34 @@ func TestMigrationRollback(t *testing.T) {
 
 	if !errors.Is(s.migrate(t.Context()), ErrVersion) {
 		t.Fatal("versão futura aceita")
+	}
+}
+
+func TestEventCursorAfterReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.db")
+	s := openTest(t, path)
+	ctx := t.Context()
+	requireOK(t, s.Start(ctx, sample("run")))
+
+	for i := 0; i < 130; i++ {
+		requireOK(t, s.Record(ctx, "run", runner.Step{ID: strconv.Itoa(i), Status: runner.Passed}, false))
+	}
+
+	requireOK(t, s.Finish(ctx, "run", runner.Passed, ""))
+	first, err := s.Events(ctx, "run", 0)
+	requireOK(t, err)
+
+	if first.Complete || len(first.Events) != 128 {
+		t.Fatal("lote inicial incorreto")
+	}
+
+	requireOK(t, s.Close())
+	reopened := openTest(t, path)
+
+	last, err := reopened.Events(ctx, "run", first.Events[127].Seq)
+	requireOK(t, err)
+
+	if !last.Complete || len(last.Events) != 4 || last.Events[0].Seq != 129 || last.Events[3].Type != "run.finished" {
+		t.Fatal(last)
 	}
 }

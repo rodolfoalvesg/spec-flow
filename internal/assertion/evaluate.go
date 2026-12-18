@@ -19,9 +19,10 @@ var (
 )
 
 type Result struct {
-	Index int
-	Type  string
-	Err   error
+	Expected, Observed string
+	Index              int
+	Type               string
+	Err                error
 }
 
 func (e *Evaluator) Evaluate(s manifest.Scenario, obs engine.Observation, vars *variable.Context) ([]Result, error) {
@@ -33,11 +34,13 @@ func (e *Evaluator) Evaluate(s manifest.Scenario, obs engine.Observation, vars *
 
 	for i, a := range s.Assertions {
 		ok, err := e.check(a, obs, body, input)
+		expected, observed := detail(a, obs.Status, ok, err)
+
 		if err == nil && !ok {
 			err = ErrMismatch
 		}
 
-		results = append(results, Result{Index: i, Type: a.Type, Err: err})
+		results = append(results, Result{Index: i, Type: a.Type, Expected: expected, Observed: observed, Err: err})
 
 		if err != nil && (outcome == nil || errors.Is(outcome, ErrMismatch)) {
 			outcome = fmt.Errorf("assertion %d (%s): %w", i+1, a.Type, err)

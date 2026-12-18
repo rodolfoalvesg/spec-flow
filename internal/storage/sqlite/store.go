@@ -13,8 +13,9 @@ import (
 )
 
 type Store struct {
-	db  *sql.DB
-	now func() time.Time
+	changes changes
+	db      *sql.DB
+	now     func() time.Time
 }
 
 func Open(ctx context.Context, path string) (*Store, error) {
@@ -75,7 +76,13 @@ func (s *Store) write(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	s.changes.notify()
+
+	return nil
 }
 
 func stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }

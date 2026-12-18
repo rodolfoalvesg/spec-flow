@@ -16,6 +16,7 @@ type Recorder func(context.Context, Step, bool) error
 
 type execution struct {
 	record    Recorder
+	started   Recorder
 	origins   map[string]planner.Origin
 	isolated  ExecuteIsolated
 	executor  engine.Executor
@@ -28,12 +29,16 @@ func Run(ctx context.Context, m *manifest.Manifest, vars *variable.Context, exec
 }
 
 func RunRecorded(ctx context.Context, m *manifest.Manifest, vars *variable.Context, executor engine.Executor, record Recorder) (Result, error) {
+	return RunObserved(ctx, m, vars, executor, nil, record)
+}
+
+func RunObserved(ctx context.Context, m *manifest.Manifest, vars *variable.Context, executor engine.Executor, started, finished Recorder) (Result, error) {
 	plan, err := planner.Build(m, vars)
 	if err != nil {
 		return Result{Status: Error}, err
 	}
 
-	run := execution{executor: executor, vars: vars, record: record}
+	run := execution{executor: executor, vars: vars, record: finished, started: started}
 
 	return run.start(ctx, m, plan)
 }
@@ -52,6 +57,10 @@ func (run execution) start(ctx context.Context, m *manifest.Manifest, plan []man
 	defer cancel()
 
 	for _, s := range m.Cleanup {
+		if err := run.notifyStart(cleanup, s, true); err != nil {
+			storageErr = err
+		}
+
 		step := run.execute(cleanup, s, true)
 		result.Cleanup = append(result.Cleanup, step)
 
@@ -81,7 +90,11 @@ func (run execution) scenarios(ctx context.Context, plan []manifest.Scenario) ([
 			current.executor = isolatedCase{id: s.ID, rule: origin.Mutation, execute: run.isolated}
 		}
 
-		step := current.schedule(ctx, s, statuses)
+		step, err := current.schedule(ctx, s, statuses)
+		if err != nil {
+			return steps, err
+		}
+
 		if generated {
 			step.Origin = &origin
 		}
@@ -108,18 +121,33 @@ func (run execution) save(ctx context.Context, step Step, cleanup bool) error {
 	return run.record(write, step, cleanup)
 }
 
-func (run execution) schedule(ctx context.Context, s manifest.Scenario, statuses map[string]Status) Step {
+func (run execution) schedule(ctx context.Context, s manifest.Scenario, statuses map[string]Status) (Step, error) {
 	if ctx.Err() != nil {
-		return Step{ID: s.ID, Status: Cancelled, Reason: "execução cancelada"}
+		return Step{ID: s.ID, Status: Cancelled, Reason: "execução cancelada"}, nil
 	}
 
 	for _, id := range s.DependsOn {
 		if statuses[id] != Passed {
-			return Step{ID: s.ID, Status: Blocked, Reason: "dependência sem sucesso: " + id}
+			return Step{ID: s.ID, Status: Blocked, Reason: "dependência sem sucesso: " + id}, nil
 		}
 	}
 
-	return run.execute(ctx, s, false)
+	if err := run.notifyStart(ctx, s, false); err != nil {
+		return Step{}, err
+	}
+
+	return run.execute(ctx, s, false), nil
+}
+
+func (run execution) notifyStart(ctx context.Context, s manifest.Scenario, cleanup bool) error {
+	if run.started == nil {
+		return nil
+	}
+
+	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+
+	return run.started(write, Step{ID: s.ID, Status: Running}, cleanup)
 }
 
 func (run execution) execute(ctx context.Context, s manifest.Scenario, cleanup bool) Step {

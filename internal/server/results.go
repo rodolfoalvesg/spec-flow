@@ -51,10 +51,7 @@ func (a *api) history(c echo.Context) error {
 
 func (a *api) result(c echo.Context) error {
 	id := c.Param("id")
-	result, err := a.store.Report(c.Request().Context(), id)
-	if errors.Is(err, sqlite.ErrRunning) {
-		return c.JSON(200, echo.Map{"run_id": id, "status": "RUNNING"})
-	}
+	result, err := a.store.Progress(c.Request().Context(), id)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return echo.ErrNotFound
@@ -71,8 +68,9 @@ func (a *api) result(c echo.Context) error {
 
 	return c.JSON(200, struct {
 		report.Run
-		Counts map[string]int `json:"counts"`
-	}{result, counts})
+		Cancellable bool           `json:"cancellable"`
+		Counts      map[string]int `json:"counts"`
+	}{result, result.Status == "RUNNING" && a.owns(id), counts})
 }
 
 func (a *api) report(c echo.Context) error {
