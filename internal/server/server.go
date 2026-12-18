@@ -25,6 +25,7 @@ type plan struct {
 }
 
 type api struct {
+	active    activeRun
 	ctx       context.Context
 	store     *sqlite.Store
 	mu        sync.Mutex
@@ -50,7 +51,7 @@ func (a *api) handler(host, token string) http.Handler {
 	e.Use(guard(host, token))
 
 	g := e.Group("/api/v1")
-	g.GET("/health", func(c echo.Context) error { return c.JSON(200, echo.Map{"version": "m5.1", "status": "ok"}) })
+	g.GET("/health", func(c echo.Context) error { return c.JSON(200, echo.Map{"version": "m5.2", "status": "ok"}) })
 	g.POST("/manifests", a.importManifest)
 	g.GET("/manifests/:id", a.manifest)
 	g.GET("/environments", a.environments)
@@ -59,6 +60,8 @@ func (a *api) handler(host, token string) http.Handler {
 	g.POST("/runs", a.start)
 	g.GET("/runs", a.history)
 	g.GET("/runs/:id", a.result)
+	g.GET("/runs/:id/events", a.events)
+	g.POST("/runs/:id/cancel", a.cancelRun)
 	g.GET("/runs/:id/report", a.report)
 
 	assets(e)

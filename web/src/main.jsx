@@ -2,7 +2,9 @@ import React, { useState, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 import { api } from "./api"
 import { Editor, local, sample } from "./Editor"
-import { Review, Result } from "./Review"
+import { Review } from "./Review"
+import { Result } from "./Result"
+import { followRun } from "./events"
 import "./style.css"
 
 function App() {
@@ -84,13 +86,7 @@ function App() {
 
   async function follow(id) {
     reset()
-    let result
-    do {
-      result = await api("runs/" + id)
-      setRun(result)
-      if (result.status === "RUNNING")
-        await new Promise((resolve) => setTimeout(resolve, 650))
-    } while (result.status === "RUNNING")
+    await followRun(id, setRun)
     await refresh()
   }
 
@@ -238,7 +234,7 @@ function App() {
           <section className="review">
             <h2>{run ? "Resultado" : "Plano de execução"}</h2>
             {run ? (
-              <Result run={run} error={warn} />
+              <Result key={run.run_id} run={run} error={warn} />
             ) : (
               <Review
                 preview={plan}

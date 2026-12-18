@@ -33,7 +33,9 @@ type Step struct {
 }
 
 type Assertion struct {
-	Index  int    `json:"index"`
-	Type   string `json:"type"`
-	Status string `json:"status"`
+	Expected string `json:"expected,omitempty"`
+	Observed string `json:"observed,omitempty"`
+	Index    int    `json:"index"`
+	Type     string `json:"type"`
+	Status   string `json:"status"`
 }

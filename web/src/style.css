@@ -332,3 +332,69 @@ summary {
     width: 100%;
   }
 }
+.progress,
+.counts {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
+  font-size: 14px;
+}
+progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #126f61;
+}
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 6px;
+  margin: 10px 0 16px;
+}
+.counts div {
+  background: #f3f6f6;
+  color: #496268;
+  border-radius: 7px;
+  font: 11px system-ui;
+  text-align: center;
+  padding: 9px 1px;
+}
+.counts strong {
+  display: block;
+  font-size: 20px;
+}
+.RUNNING {
+  color: #1a5f9a;
+}
+.cancel {
+  color: #a32f36;
+  border-color: #dab1b1;
+}
+.steps {
+  max-height: 380px;
+  overflow: auto;
+  margin: 18px 0;
+}
+.scenario {
+  margin: 0;
+  border-top: 1px solid #e1e7e9;
+  padding: 12px 0;
+}
+.scenario b {
+  font: 600 12px system-ui;
+  float: right;
+}
+.scenario summary {
+  font-size: 14px;
+}
+.evidence {
+  padding: 10px 12px;
+  background: #f5f8f7;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.assertion {
+  margin-top: 9px;
+}
+.assertion small {
+  display: block;
+}
