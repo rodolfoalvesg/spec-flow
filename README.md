@@ -4,7 +4,7 @@ O FlowSpec executa testes de APIs HTTP definidos em YAML. Você pode criar um re
 
 **Comece aqui** · [Instalação](#instalação) · [Primeiro teste](#primeiro-teste) · [Interface web](#interface-web) · [Piloto com CRUD, autenticação e pagamentos](#piloto-local)
 
-**Referência** · [Manifesto](#manifesto-yaml) · [Ambientes e segredos](#ambientes-e-segredos) · [CLI](#linha-de-comando) · [Histórico e relatórios](#histórico-relatórios-e-replay) · [API local](#api-local) · [Segurança](#segurança-e-limites) · [Problemas comuns](#problemas-comuns) · [Desenvolvimento](#desenvolvimento)
+**Referência** · [Prompts de IA](#gerando-testes-com-inteligência-artificial) · [Manifesto](#manifesto-yaml) · [Ambientes e segredos](#ambientes-e-segredos) · [CLI](#linha-de-comando) · [Histórico e relatórios](#histórico-relatórios-e-replay) · [API local](#api-local) · [Segurança](#segurança-e-limites) · [Problemas comuns](#problemas-comuns) · [Desenvolvimento](#desenvolvimento)
 
 ## Instalação
 
@@ -151,6 +151,55 @@ unset PILOT_TOKEN
 ```
 
 O histórico do piloto fica em `$tmp/state/flowspec`. O [guia do piloto](docs/08-piloto.md) também explica como verificar a detecção de falhas e coletar métricas com participantes.
+
+## Gerando testes com inteligência artificial
+
+Você pode usar um assistente de IA para preparar e revisar os testes e interpretar relatórios. O FlowSpec continua executando localmente, sem chamadas a modelos de IA. O envio de arquivos ao assistente é manual. Compartilhe apenas material autorizado, com dados sintéticos e sem tokens, cookies ou credenciais.
+
+| Objetivo | Prompt para copiar | Material para anexar |
+|---|---|---|
+| Criar testes a partir de uma especificação | [Gerar manifesto](docs/prompts/gerar-manifesto.md) | OpenAPI, exemplos de requisições e respostas ou regras de negócio, URL de teste e operações permitidas |
+| Verificar a cobertura e os riscos antes de executar | [Revisar manifesto](docs/prompts/revisar-manifesto.md) | Manifesto, perfil sem segredos, contrato e saída de `validate` ou `plan` |
+| Investigar falhas e cenários bloqueados | [Analisar resultado](docs/prompts/analisar-resultado.md) | Relatório JSON ou JUnit e, se possível, os critérios de aceite |
+
+### Exemplo com a autenticação do piloto
+
+**1. Gere os arquivos.** Copie o bloco do primeiro prompt, anexe o [schema](schemas/manifest.schema.json) e preencha as entradas com o exemplo abaixo. A descrição da API pode ser substituída pela documentação do seu serviço.
+
+```text
+Contrato e objetivo
+GET /me sem autenticação deve retornar 401.
+GET /me com um token Bearer válido deve retornar 200 e o JSON {"role":"tester"}.
+Verifique os dois comportamentos em cenários independentes.
+
+URL base do ambiente autorizado
+http://127.0.0.1:8080
+
+Operações autorizadas
+Somente GET /me. Nenhuma escrita ou limpeza.
+
+Autenticação
+Use a variável de processo PILOT_TOKEN somente no cenário autenticado.
+
+Dados e ambiente
+A API do piloto já está preparada. Ambiente descartável.
+Autorize loopback e mantenha o acesso a redes privadas desativado.
+```
+
+**2. Revise e valide.** Salve os blocos YAML em `manifesto.yaml` e `ambiente.yaml`. Compare com o [manifesto de referência](examples/pilot/auth.yaml) e o [perfil do piloto](examples/pilot/local.yaml). Use o segundo prompt para revisar os arquivos. No terminal do [piloto ativo](#piloto-local), com `PILOT_TOKEN` definido, execute os comandos a seguir.
+
+```sh
+flowspec validate manifesto.yaml --env ambiente.yaml
+flowspec plan manifesto.yaml --env ambiente.yaml
+```
+
+**3. Execute e analise.** Confira se o plano contém apenas dois `GET` no destino local previsto. Depois execute o comando abaixo e envie o arquivo revisado ao assistente junto com o terceiro prompt.
+
+```sh
+flowspec run manifesto.yaml --env ambiente.yaml --report json > resultado.json
+```
+
+O resultado esperado é de dois cenários `PASSED`. Se o acesso anônimo retornar `200`, confira se o perfil está enviando um header de autorização para todas as requisições. Preserve a expectativa de `401` até esclarecer a divergência.
 
 ## Manifesto YAML
 
